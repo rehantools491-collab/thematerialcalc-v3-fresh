@@ -1,7 +1,7 @@
 export const SITE = {
   name: 'MaterialCalc',
-  domain: 'materialcalc.com',
-  url: 'https://materialcalc.com',
+  domain: 'thematerialcalc.com',
+  url: 'https://thematerialcalc.com',
   email: 'materialcalcsite@gmail.com',
   description: 'Free construction calculators for homeowners, DIYers, and contractors.',
   social: {

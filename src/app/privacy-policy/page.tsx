@@ -40,7 +40,7 @@ export default function PrivacyPage() {
             { id: 1, title: 'Information We Collect', content: (
               <>
                 <h3 className="heading-3 mb-2 mt-4">Information You Provide</h3>
-                <p>When you use the contact form on our website, we collect the information you voluntarily submit, which may include your name, email address, and the content of your message. This information is used solely to respond to your inquiry.</p>
+                <p>When you use the contact form on our website, we collect the information you voluntarily submit, which may include your name, email address, and the content of your message. This information is used solely to respond to your inquiry. Contact form submissions are delivered to us through Web3Forms, a third-party form service (see Third-Party Services below).</p>
                 <h3 className="heading-3 mb-2 mt-4">Calculator Data</h3>
                 <p>All calculations performed on MaterialCalc are processed entirely within your web browser. We do not collect, transmit, or store any dimensions, measurements, costs, or other values you enter into our calculators. Your project data stays on your device.</p>
                 <h3 className="heading-3 mb-2 mt-4">Automatically Collected Information</h3>
@@ -63,7 +63,10 @@ export default function PrivacyPage() {
               <p>MaterialCalc currently does not display third-party advertisements. We may introduce advertising in the future to support our free calculators. If advertising is introduced, we will update this privacy policy with detailed information about advertising partners, data collected, and how to manage your preferences. We will never display ads that interfere with calculator usability.</p>
             )},
             { id: 6, title: 'Third-Party Services', content: (
-              <p>MaterialCalc uses Google Analytics (website analytics), Google Fonts (typography), and a hosting provider (standard server operations). Each service has its own privacy policy governing data handling.</p>
+              <>
+                <p>MaterialCalc uses Google Analytics (website analytics), Google Fonts (typography), and a hosting provider (standard server operations). Each service has its own privacy policy governing data handling.</p>
+                <p className="mt-3"><strong>Contact form:</strong> Messages sent through our contact form are processed by Web3Forms, a third-party form service that receives your submission (your name, email address, selected topic, and message) and delivers it to us by email. To help block automated spam, the form also uses hCaptcha, a third-party verification service that may process information about your device and how you interact with the form. Web3Forms and hCaptcha each have their own privacy policies governing how they handle data.</p>
+              </>
             )},
             { id: 7, title: 'Data Retention', content: (
               <p><strong>Contact form submissions</strong> are retained for up to 12 months. <strong>Analytics data</strong> is retained for 14 months, then automatically deleted. <strong>Calculator data</strong> is never retained — all calculations are performed in your browser and are not transmitted to our servers.</p>

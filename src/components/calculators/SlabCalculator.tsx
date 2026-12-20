@@ -1,25 +1,83 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { calcSlab, formatNumber, type SlabResult } from '@/lib/calculations';
 import { WASTE_OPTIONS, SLAB_PRESETS } from '@/lib/constants';
 import Link from 'next/link';
 
+type Unit = 'imperial' | 'metric';
+
+// Unit conversions (exact definitions)
+const M_PER_FT = 0.3048;
+const CM_PER_IN = 2.54;
+const SQM_PER_SQFT = 0.09290304;
+const CUM_PER_CUFT = 0.028316846592;
+
+// Round for display in an input, without trailing zeros (e.g. 3.05, 10.2)
+const toInput = (n: number, decimals: number) => String(parseFloat(n.toFixed(decimals)));
+
+type Field = 'length' | 'width' | 'thickness';
+// Factor from imperial to metric for each field: ft -> m, in -> cm
+const TO_METRIC: Record<Field, number> = { length: M_PER_FT, width: M_PER_FT, thickness: CM_PER_IN };
+const METRIC_DECIMALS: Record<Field, number> = { length: 2, width: 2, thickness: 1 };
+
+interface SlabCalcOutput {
+  slab: SlabResult;
+  totalCuFtWithWaste: number;
+  totalAreaSqFt: number;
+  slabs: number;
+  waste: number;
+}
+
 export default function SlabCalculator() {
+  const [unit, setUnit] = useState<Unit>('imperial');
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
   const [thickness, setThickness] = useState('4');
   const [numSlabs, setNumSlabs] = useState('1');
   const [waste, setWaste] = useState(0.10);
   const [preset, setPreset] = useState<string | null>(null);
-  const [result, setResult] = useState<SlabResult | null>(null);
+  const [result, setResult] = useState<SlabCalcOutput | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const isMetric = unit === 'metric';
+  const setters: Record<Field, (v: string) => void> = { length: setLength, width: setWidth, thickness: setThickness };
+
+  // The value the visitor last typed in each field, and its unit. Unit switches always
+  // convert from this original value, so switching back and forth never adds rounding drift.
+  const source = useRef<Partial<Record<Field, { value: string; unit: Unit }>>>({ thickness: { value: '4', unit: 'imperial' } });
+
+  const editField = (field: Field, value: string) => {
+    setters[field](value);
+    source.current[field] = { value, unit };
+  };
+
+  const inUnit = (field: Field, value: string, from: Unit, to: Unit) => {
+    const v = parseFloat(value);
+    if (from === to || !Number.isFinite(v) || v <= 0) return value;
+    return to === 'metric'
+      ? toInput(v * TO_METRIC[field], METRIC_DECIMALS[field])
+      : toInput(v / TO_METRIC[field], 2);
+  };
 
   const applyPreset = (p: typeof SLAB_PRESETS[number]) => {
     setPreset(p.label);
-    setLength(String(p.length));
-    setWidth(String(p.width));
-    setThickness(String(p.thickness));
+    // Presets are defined in feet and inches
+    (['length', 'width', 'thickness'] as const).forEach((field) => {
+      const value = String(p[field]);
+      source.current[field] = { value, unit: 'imperial' };
+      setters[field](inUnit(field, value, 'imperial', unit));
+    });
+  };
+
+  // Switching units converts any values already entered, so nothing has to be retyped
+  const switchUnit = (next: Unit) => {
+    if (next === unit) return;
+    (['length', 'width', 'thickness'] as const).forEach((field) => {
+      const s = source.current[field];
+      if (s) setters[field](inUnit(field, s.value, s.unit, next));
+    });
+    setUnit(next);
   };
 
   const calculate = useCallback(() => {
@@ -28,17 +86,38 @@ export default function SlabCalculator() {
     const t = parseFloat(thickness);
     const n = parseInt(numSlabs) || 1;
     if (!l || !w || !t || l <= 0 || w <= 0 || t <= 0) return;
-    setResult(calcSlab(l, w, t, n, waste));
-  }, [length, width, thickness, numSlabs, waste]);
+    // The calculation works in feet and inches; convert metric input first
+    const lFt = isMetric ? l / M_PER_FT : l;
+    const wFt = isMetric ? w / M_PER_FT : w;
+    const tIn = isMetric ? t / CM_PER_IN : t;
+    setResult({
+      slab: calcSlab(lFt, wFt, tIn, n, waste),
+      totalCuFtWithWaste: lFt * wFt * (tIn / 12) * (1 + waste) * n,
+      totalAreaSqFt: lFt * wFt * n,
+      slabs: n,
+      waste,
+    });
+  }, [length, width, thickness, numSlabs, waste, isMetric]);
 
   const reset = () => {
-    setLength(''); setWidth(''); setThickness('4'); setNumSlabs('1');
+    const defaultThickness = isMetric ? '10' : '4';
+    source.current = { thickness: { value: defaultThickness, unit } };
+    setLength(''); setWidth(''); setThickness(defaultThickness); setNumSlabs('1');
     setWaste(0.10); setPreset(null); setResult(null); setCopied(false);
   };
 
+  // Display values: totals for all slabs, including waste
+  const totals = result && {
+    cuYd: result.totalCuFtWithWaste / 27,
+    cuFt: result.totalCuFtWithWaste,
+    cuM: result.totalCuFtWithWaste * CUM_PER_CUFT,
+    sqFt: result.totalAreaSqFt,
+    sqM: result.totalAreaSqFt * SQM_PER_SQFT,
+  };
+
   const copyResults = () => {
-    if (!result) return;
-    const text = `Concrete Slab Calculator Results\nVolume: ${formatNumber(result.cubicYards)} yd³\nWith ${waste * 100}% waste: ${formatNumber(result.totalWithWaste)} yd³\nArea: ${formatNumber(result.area)} sq ft\n80 lb bags: ~${result.bags80}\nmaterialcalc.com`;
+    if (!result || !totals) return;
+    const text = `Concrete Slab Calculator Results\nSlabs: ${result.slabs}\nVolume with ${result.waste * 100}% waste: ${formatNumber(totals.cuYd)} yd³ (${formatNumber(totals.cuFt)} ft³ / ${formatNumber(totals.cuM)} m³)\nArea: ${formatNumber(totals.sqFt)} sq ft (${formatNumber(totals.sqM)} m²)\nBags: ~${result.slab.bags80} × 80 lb or ~${result.slab.bags60} × 60 lb\nmaterialcalc.com`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -62,9 +141,20 @@ export default function SlabCalculator() {
 
       {/* Unit Toggle */}
       <div className="flex justify-end mb-4">
-        <div className="flex bg-gray-50 rounded-lg p-0.5 border border-gray-100">
-          <button className="px-4 py-1.5 rounded-md text-[13px] font-semibold bg-navy text-white">Imperial</button>
-          <button className="px-4 py-1.5 rounded-md text-[13px] font-medium text-gray-400">Metric</button>
+        <div className="flex bg-gray-50 rounded-lg p-0.5 border border-gray-100" role="group" aria-label="Units">
+          {(['imperial', 'metric'] as const).map((u) => (
+            <button
+              key={u}
+              type="button"
+              onClick={() => switchUnit(u)}
+              aria-pressed={unit === u}
+              className={`px-4 py-1.5 rounded-md text-[13px] font-medium transition-all ${
+                unit === u ? 'bg-navy text-white font-semibold' : 'text-gray-400'
+              }`}
+            >
+              {u === 'imperial' ? 'Imperial' : 'Metric'}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -73,22 +163,22 @@ export default function SlabCalculator() {
         <div>
           <label htmlFor="s-length" className="input-label">Length</label>
           <div className="relative">
-            <input id="s-length" type="number" min="0.1" step="any" value={length} onChange={(e) => { setLength(e.target.value); setPreset(null); }} onKeyDown={(e) => e.key === 'Enter' && calculate()} placeholder="Enter length" className="input-field pr-12" />
-            <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">ft</span>
+            <input id="s-length" type="number" min="0.1" step="any" value={length} onChange={(e) => { editField('length', e.target.value); setPreset(null); }} onKeyDown={(e) => e.key === 'Enter' && calculate()} placeholder="Enter length" className="input-field pr-12" />
+            <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">{isMetric ? 'm' : 'ft'}</span>
           </div>
         </div>
         <div>
           <label htmlFor="s-width" className="input-label">Width</label>
           <div className="relative">
-            <input id="s-width" type="number" min="0.1" step="any" value={width} onChange={(e) => { setWidth(e.target.value); setPreset(null); }} onKeyDown={(e) => e.key === 'Enter' && calculate()} placeholder="Enter width" className="input-field pr-12" />
-            <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">ft</span>
+            <input id="s-width" type="number" min="0.1" step="any" value={width} onChange={(e) => { editField('width', e.target.value); setPreset(null); }} onKeyDown={(e) => e.key === 'Enter' && calculate()} placeholder="Enter width" className="input-field pr-12" />
+            <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">{isMetric ? 'm' : 'ft'}</span>
           </div>
         </div>
         <div>
           <label htmlFor="s-thickness" className="input-label">Thickness</label>
           <div className="relative">
-            <input id="s-thickness" type="number" min="0.5" step="any" value={thickness} onChange={(e) => { setThickness(e.target.value); setPreset(null); }} onKeyDown={(e) => e.key === 'Enter' && calculate()} placeholder="Enter thickness" className="input-field pr-12" />
-            <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">in</span>
+            <input id="s-thickness" type="number" min={isMetric ? '1' : '0.5'} step="any" value={thickness} onChange={(e) => { editField('thickness', e.target.value); setPreset(null); }} onKeyDown={(e) => e.key === 'Enter' && calculate()} placeholder="Enter thickness" className="input-field pr-12" />
+            <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">{isMetric ? 'cm' : 'in'}</span>
           </div>
           {preset && <p className="text-[11px] text-gray-400 mt-1">Recommended for {preset.toLowerCase()}</p>}
         </div>
@@ -112,24 +202,30 @@ export default function SlabCalculator() {
       <button onClick={calculate} className="btn-primary">Calculate Concrete</button>
 
       {/* Results */}
-      {result && (
+      {result && totals && (
         <div className="result-area" aria-live="polite">
           <div className="text-xs font-semibold text-navy uppercase tracking-wider mb-4">Results</div>
           <div className="border-l-[3px] border-orange pl-3 mb-3">
             <div className="text-2xl md:text-[28px] font-bold text-navy tabular-nums">
-              {formatNumber(result.totalWithWaste)}
+              {formatNumber(isMetric ? totals.cuM : totals.cuYd)}
             </div>
             <div className="text-xs font-medium text-gray-400">
-              Cubic yards{waste > 0 ? ` (with ${waste * 100}% waste)` : ''}
+              {isMetric ? 'Cubic meters' : 'Cubic yards'}
+              {result.waste > 0 ? ` (with ${result.waste * 100}% waste)` : ''}
+              {result.slabs > 1 ? ` · ${result.slabs} slabs` : ''}
             </div>
           </div>
-          <div className="flex gap-6 text-sm mb-3">
-            <div><span className="font-semibold text-gray-600 tabular-nums">{formatNumber(result.cubicFeet)}</span> <span className="text-xs text-gray-400">ft³</span></div>
-            <div><span className="font-semibold text-gray-600 tabular-nums">{formatNumber(result.cubicMeters)}</span> <span className="text-xs text-gray-400">m³</span></div>
-            <div><span className="font-semibold text-gray-600 tabular-nums">{formatNumber(result.area)}</span> <span className="text-xs text-gray-400">sq ft</span></div>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm mb-3">
+            {isMetric ? (
+              <div><span className="font-semibold text-gray-600 tabular-nums">{formatNumber(totals.cuYd)}</span> <span className="text-xs text-gray-400">yd³</span></div>
+            ) : (
+              <div><span className="font-semibold text-gray-600 tabular-nums">{formatNumber(totals.cuM)}</span> <span className="text-xs text-gray-400">m³</span></div>
+            )}
+            <div><span className="font-semibold text-gray-600 tabular-nums">{formatNumber(totals.cuFt)}</span> <span className="text-xs text-gray-400">ft³</span></div>
+            <div><span className="font-semibold text-gray-600 tabular-nums">{formatNumber(isMetric ? totals.sqM : totals.sqFt)}</span> <span className="text-xs text-gray-400">{isMetric ? 'm²' : 'sq ft'}</span></div>
           </div>
           <div className="text-xs text-gray-400 mb-4">
-            ~{result.bags80} bags (80 lb) · ~{result.bags60} bags (60 lb)
+            ~{result.slab.bags80} bags (80 lb) · ~{result.slab.bags60} bags (60 lb)
           </div>
 
           <div className="flex gap-2 justify-end">

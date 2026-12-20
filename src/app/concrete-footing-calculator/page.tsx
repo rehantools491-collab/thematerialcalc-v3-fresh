@@ -52,7 +52,7 @@ export default function ConcreteFootingPage() {
           <p className="text-base text-gray-600 leading-relaxed mb-4">Deck, fence and pier footings are often filled with bagged concrete; the <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link> shows how many 40, 60 or 80 lb bags you need. For a full slab rather than individual footings, use the <Link href="/concrete-slab-calculator/" className="text-orange hover:underline">concrete slab calculator</Link>.</p>
 
           <h2 className="heading-2 mb-4 mt-8">Footing Size Reference</h2>
-          <div className="border border-gray-100 rounded-lg overflow-hidden mb-6">
+          <div className="border border-gray-100 rounded-lg overflow-x-auto mb-6">
             <table className="w-full text-sm">
               <thead><tr className="bg-navy text-white"><th className="text-left px-4 py-3 font-semibold text-xs">Type</th><th className="text-left px-4 py-3 font-semibold text-xs">Shape</th><th className="text-left px-4 py-3 font-semibold text-xs">Size</th><th className="text-left px-4 py-3 font-semibold text-xs">Per Footing</th></tr></thead>
               <tbody>

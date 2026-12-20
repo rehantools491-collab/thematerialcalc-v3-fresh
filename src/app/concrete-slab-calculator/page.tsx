@@ -60,7 +60,7 @@ export default function ConcreteSlabPage() {
           <p className="text-base text-gray-600 leading-relaxed mb-4">Mixing bagged concrete yourself? The <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link> converts your slab volume into 40, 60 or 80 lb bags, and the <Link href="/concrete-cost-calculator/" className="text-orange hover:underline">concrete cost calculator</Link> estimates materials, delivery and labor for the pour.</p>
 
           <h3 className="heading-3 mb-2">Recommended Slab Thickness by Project</h3>
-          <div className="border border-gray-100 rounded-lg overflow-hidden mb-6">
+          <div className="border border-gray-100 rounded-lg overflow-x-auto mb-6">
             <table className="w-full text-sm">
               <thead><tr className="bg-navy text-white"><th className="text-left px-4 py-3 font-semibold text-xs">Project</th><th className="text-left px-4 py-3 font-semibold text-xs">Thickness</th><th className="text-left px-4 py-3 font-semibold text-xs">Notes</th></tr></thead>
               <tbody>

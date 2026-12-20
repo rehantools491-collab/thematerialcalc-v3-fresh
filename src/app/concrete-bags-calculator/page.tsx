@@ -108,7 +108,7 @@ export default function ConcreteBagsPage() {
           <h2 className="heading-2 mb-4">How Many Bags of Concrete Do I Need?</h2>
 
           <h3 className="heading-3 mb-2">Concrete Bag Yield by Size</h3>
-          <div className="border border-gray-100 rounded-lg overflow-hidden mb-6">
+          <div className="border border-gray-100 rounded-lg overflow-x-auto mb-6">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-navy text-white">
@@ -153,7 +153,7 @@ export default function ConcreteBagsPage() {
           </p>
 
           <h2 className="heading-2 mb-4 mt-8">Bags vs. Ready-Mix — When to Switch</h2>
-          <div className="border border-gray-100 rounded-lg overflow-hidden mb-6">
+          <div className="border border-gray-100 rounded-lg overflow-x-auto mb-6">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-navy text-white">

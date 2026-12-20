@@ -49,7 +49,7 @@ export default function ConcreteCostPage() {
           <p className="text-base text-gray-600 leading-relaxed mb-4">Not sure how many cubic yards you need yet? Work out the volume first with the <Link href="/concrete-slab-calculator/" className="text-orange hover:underline">concrete slab calculator</Link>. For small jobs, compare the price of bagged concrete with the <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link>.</p>
 
           <h2 className="heading-2 mb-4 mt-8">Cost Breakdown by Project Type</h2>
-          <div className="border border-gray-100 rounded-lg overflow-hidden mb-6">
+          <div className="border border-gray-100 rounded-lg overflow-x-auto mb-6">
             <table className="w-full text-sm">
               <thead><tr className="bg-navy text-white"><th className="text-left px-4 py-3 font-semibold text-xs">Project</th><th className="text-left px-4 py-3 font-semibold text-xs">Volume</th><th className="text-left px-4 py-3 font-semibold text-xs">Material*</th><th className="text-left px-4 py-3 font-semibold text-xs">With Labor**</th></tr></thead>
               <tbody>

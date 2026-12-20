@@ -126,7 +126,7 @@ export default function HomePage() {
       <section className="bg-white section-padding">
         <div className="max-w-content mx-auto px-6">
           <h2 className="heading-2 mb-6">Common Concrete Projects</h2>
-          <div className="border border-gray-100 rounded-lg overflow-hidden">
+          <div className="border border-gray-100 rounded-lg overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-navy text-white">

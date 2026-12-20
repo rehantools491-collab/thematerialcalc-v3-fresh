@@ -109,5 +109,5 @@ export const COMMON_PROJECTS = [
   { project: 'Driveway (20×20)', size: '400 sq ft', depth: '5 inches', yards: '~6.2' },
   { project: 'Sidewalk (4×20)', size: '80 sq ft', depth: '4 inches', yards: '~1.0' },
   { project: 'Garage (24×24)', size: '576 sq ft', depth: '6 inches', yards: '~10.7' },
-  { project: 'Footing (12" round)', size: '36" deep', depth: '—', yards: '~0.07 each' },
+  { project: 'Footing (12" round)', size: '36" deep', depth: '—', yards: '~0.09 each' },
 ] as const;

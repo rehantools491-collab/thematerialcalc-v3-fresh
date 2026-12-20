@@ -57,10 +57,10 @@ export default function ConcreteFootingPage() {
               <thead><tr className="bg-navy text-white"><th className="text-left px-4 py-3 font-semibold text-xs">Type</th><th className="text-left px-4 py-3 font-semibold text-xs">Shape</th><th className="text-left px-4 py-3 font-semibold text-xs">Size</th><th className="text-left px-4 py-3 font-semibold text-xs">Per Footing</th></tr></thead>
               <tbody>
                 {[
-                  ['Deck post', 'Round', '12" dia × 36"', '0.07 yd³'],
-                  ['Deck post', 'Round', '12" dia × 48"', '0.10 yd³'],
-                  ['Fence post', 'Round', '8" dia × 24"', '0.02 yd³'],
-                  ['Pier/Sonotube', 'Round', '14" dia × 48"', '0.14 yd³'],
+                  ['Deck post', 'Round', '12" dia × 36"', '0.09 yd³'],
+                  ['Deck post', 'Round', '12" dia × 48"', '0.12 yd³'],
+                  ['Fence post', 'Round', '8" dia × 24"', '0.03 yd³'],
+                  ['Pier/Sonotube', 'Round', '14" dia × 48"', '0.16 yd³'],
                   ['Wall footing', 'Rectangular', '24"W × 12"D', '0.07/lin ft'],
                   ['Column footing', 'Rectangular', '24"×24"×12"', '0.15 yd³'],
                 ].map(([t, s, sz, v], i) => (

@@ -158,24 +158,27 @@ export default function CostCalculator() {
             <div className="flex justify-between text-xs text-gray-400"><span>Cost per square foot</span><span className="tabular-nums">{formatCurrency(result.costPerSqFt)}</span></div>
           </div>
 
-          {/* Cross-links */}
-          <div className="space-y-2 mb-4 mt-4">
-            <Link href="/concrete-slab-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-              <span className="text-[13px] font-medium text-gray-600">🧱 Calculate slab dimensions first</span>
-              <span className="text-xs font-semibold text-orange ml-2">Slab calculator →</span>
-            </Link>
-            <Link href="/concrete-bags-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-              <span className="text-[13px] font-medium text-gray-600">📦 Compare bag cost vs. delivery</span>
-              <span className="text-xs font-semibold text-orange ml-2">Bags calculator →</span>
-            </Link>
-          </div>
-
           <div className="flex gap-2 justify-end">
             <button onClick={copyResults} className="btn-secondary">{copied ? '✓ Copied' : 'Copy'}</button>
             <button onClick={reset} className="btn-secondary">Reset</button>
           </div>
         </div>
       )}
+
+      {/* Next steps: always rendered (outside the result panel) so these links are in the initial HTML */}
+      <nav aria-label="Next steps" className="mt-4">
+        <div className="text-xs font-semibold text-navy uppercase tracking-wider mb-2">Next steps</div>
+        <div className="space-y-2">
+          <Link href="/concrete-slab-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
+            <span className="text-[13px] font-medium text-gray-600">🧱 Calculate slab dimensions first</span>
+            <span className="text-xs font-semibold text-orange ml-2">Slab calculator →</span>
+          </Link>
+          <Link href="/concrete-bags-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
+            <span className="text-[13px] font-medium text-gray-600">📦 Compare bag cost vs. delivery</span>
+            <span className="text-xs font-semibold text-orange ml-2">Bags calculator →</span>
+          </Link>
+        </div>
+      </nav>
 
       {/* Disclaimer */}
       <div className="alert-warning mt-4">

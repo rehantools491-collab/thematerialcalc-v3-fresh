@@ -17,6 +17,14 @@ export const metadata: Metadata = {
   },
 };
 
+// Common Projects table rows that have a dedicated calculator page
+const PROJECT_LINKS: Record<string, string> = {
+  Patio: '/concrete-slab-calculator/',
+  Driveway: '/concrete-slab-calculator/',
+  Garage: '/concrete-slab-calculator/',
+  Footing: '/concrete-footing-calculator/',
+};
+
 const FAQ_ITEMS = [
   { question: 'How much concrete do I need?', answer: 'Multiply your project\'s length by width by depth (all in feet) to get cubic feet, then divide by 27 to convert to cubic yards. For example, a 10×10 ft area at 4 inches deep needs about 1.24 cubic yards. Use our calculator above for instant results.' },
   { question: 'How do you calculate concrete in cubic yards?', answer: 'Convert all measurements to feet (divide inches by 12), then multiply length × width × depth to get cubic feet. Divide cubic feet by 27 to get cubic yards. Always add 10% extra for waste.' },
@@ -100,6 +108,9 @@ export default function HomePage() {
           <p className="text-base text-gray-600 leading-relaxed mb-4">
             Multiply your project&apos;s length and width in feet, then multiply by the depth converted from inches to feet (divide inches by 12). Divide the result by 27 to convert cubic feet to cubic yards. This gives you the volume of concrete needed for a rectangular area.
           </p>
+          <p className="text-base text-gray-600 leading-relaxed mb-4">
+            For a specific project, a dedicated tool gives you more options: the <Link href="/concrete-slab-calculator/" className="text-orange hover:underline">concrete slab calculator</Link> for patios, driveways and garage floors, the <Link href="/concrete-footing-calculator/" className="text-orange hover:underline">footing calculator</Link> for deck posts and piers, the <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link> if you&apos;re mixing bagged concrete yourself, and the <Link href="/concrete-cost-calculator/" className="text-orange hover:underline">concrete cost calculator</Link> to budget materials, delivery and labor.
+          </p>
           <h3 className="heading-3 mb-2">How to Measure Your Project</h3>
           <p className="text-base text-gray-600 leading-relaxed mb-4">
             Measure the longest side (length) and shortest side (width) in feet. For depth, measure in inches — most slabs are 4 to 6 inches thick. Measure in at least three spots and use the largest measurement. For irregular or L-shaped areas, break the project into separate rectangles, calculate each one individually, and add them together.
@@ -128,7 +139,13 @@ export default function HomePage() {
               <tbody>
                 {COMMON_PROJECTS.map((row, i) => (
                   <tr key={i} className={i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
-                    <td className="px-4 py-3 font-medium text-navy">{row.project}</td>
+                    <td className="px-4 py-3 font-medium text-navy">
+                      {PROJECT_LINKS[row.project.split(' ')[0]] ? (
+                        <Link href={PROJECT_LINKS[row.project.split(' ')[0]]} className="text-orange hover:underline">{row.project}</Link>
+                      ) : (
+                        row.project
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-gray-600">{row.size}</td>
                     <td className="px-4 py-3 text-gray-600">{row.depth}</td>
                     <td className="px-4 py-3 text-gray-600 font-medium">{row.yards}</td>
@@ -187,6 +204,9 @@ export default function HomePage() {
       <section className="bg-gray-50 section-padding">
         <div className="max-w-content mx-auto px-6">
           <FAQ items={FAQ_ITEMS} heading="Concrete Calculator — Frequently Asked Questions" />
+          <p className="text-sm text-gray-600 leading-relaxed mt-6">
+            Planning a patio, driveway or garage floor? The <Link href="/concrete-slab-calculator/" className="text-orange hover:underline">Concrete Slab Calculator</Link> adds project presets, recommended thicknesses and bag estimates for slabs.
+          </p>
         </div>
       </section>
     </>

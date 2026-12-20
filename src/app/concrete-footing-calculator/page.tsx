@@ -49,6 +49,7 @@ export default function ConcreteFootingPage() {
           <h3 className="heading-3 mb-2">Cylindrical (Round) Footing Formula</h3>
           <div className="formula-box mb-4">Volume = π × (Diameter ÷ 2)² × Depth — all in feet</div>
           <p className="text-base text-gray-600 leading-relaxed mb-4">Convert inches to feet by dividing by 12. Multiply the volume per footing by the number of footings for your total. Divide cubic feet by 27 to get cubic yards.</p>
+          <p className="text-base text-gray-600 leading-relaxed mb-4">Deck, fence and pier footings are often filled with bagged concrete; the <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link> shows how many 40, 60 or 80 lb bags you need. For a full slab rather than individual footings, use the <Link href="/concrete-slab-calculator/" className="text-orange hover:underline">concrete slab calculator</Link>.</p>
 
           <h2 className="heading-2 mb-4 mt-8">Footing Size Reference</h2>
           <div className="border border-gray-100 rounded-lg overflow-hidden mb-6">

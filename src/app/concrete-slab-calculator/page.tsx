@@ -57,6 +57,7 @@ export default function ConcreteSlabPage() {
           <h3 className="heading-3 mb-2">Slab Volume Formula</h3>
           <div className="formula-box mb-4">Volume = Length (ft) × Width (ft) × Thickness (in) ÷ 12 ÷ 27 = Cubic Yards</div>
           <p className="text-base text-gray-600 leading-relaxed mb-4">Multiply your slab&apos;s length and width in feet, then multiply by the thickness converted from inches to feet (divide inches by 12). Divide the total by 27 to convert cubic feet to cubic yards.</p>
+          <p className="text-base text-gray-600 leading-relaxed mb-4">Mixing bagged concrete yourself? The <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link> converts your slab volume into 40, 60 or 80 lb bags, and the <Link href="/concrete-cost-calculator/" className="text-orange hover:underline">concrete cost calculator</Link> estimates materials, delivery and labor for the pour.</p>
 
           <h3 className="heading-3 mb-2">Recommended Slab Thickness by Project</h3>
           <div className="border border-gray-100 rounded-lg overflow-hidden mb-6">

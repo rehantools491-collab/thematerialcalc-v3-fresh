@@ -176,23 +176,27 @@ export default function BagsCalculator() {
             </table>
           </div>
 
-          <div className="space-y-2 mt-4 mb-4">
-            <Link href="/concrete-cost-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-              <span className="text-[13px] font-medium text-gray-600">💰 Compare bag cost vs. truck delivery</span>
-              <span className="text-xs font-semibold text-orange ml-2">Cost calculator →</span>
-            </Link>
-            <Link href="/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-              <span className="text-[13px] font-medium text-gray-600">🔢 Need full yards instead of bags?</span>
-              <span className="text-xs font-semibold text-orange ml-2">Concrete calculator →</span>
-            </Link>
-          </div>
-
           <div className="flex gap-2 justify-end">
             <button onClick={copyResults} className="btn-secondary">{copied ? '✓ Copied' : 'Copy'}</button>
             <button onClick={reset} className="btn-secondary">Reset</button>
           </div>
         </div>
       )}
+
+      {/* Next steps: always rendered (outside the result panel) so these links are in the initial HTML */}
+      <nav aria-label="Next steps" className="mt-4">
+        <div className="text-xs font-semibold text-navy uppercase tracking-wider mb-2">Next steps</div>
+        <div className="space-y-2">
+          <Link href="/concrete-cost-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
+            <span className="text-[13px] font-medium text-gray-600">💰 Compare bag cost vs. truck delivery</span>
+            <span className="text-xs font-semibold text-orange ml-2">Cost calculator →</span>
+          </Link>
+          <Link href="/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
+            <span className="text-[13px] font-medium text-gray-600">🔢 Need full yards instead of bags?</span>
+            <span className="text-xs font-semibold text-orange ml-2">Concrete calculator →</span>
+          </Link>
+        </div>
+      </nav>
 
       <div className="flex flex-wrap gap-x-5 gap-y-1.5 mt-4 justify-center">
         {['All bag sizes', 'Cost comparison', 'Best value pick', 'Free & instant'].map((t) => (

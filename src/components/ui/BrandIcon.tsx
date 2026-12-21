@@ -15,6 +15,9 @@ const ICONS = {
   construction: { navy: '<path d="M4.5 16.5A7.5 7.5 0 0 1 19.5 16.5"/><path d="M10 9.5V6.2A2 2 0 0 1 14 6.2V9.5"/>', orange: '<path d="M2.5 17.5H21.5"/>' },
   privacy: { navy: '<path d="M12 2.5 19.5 5.5V11C19.5 16 16.3 19.6 12 21.5 7.7 19.6 4.5 16 4.5 11V5.5Z"/>', orange: '<rect x="9.3" y="11" width="5.4" height="4.5" rx="0.8"/><path d="M10.5 11V9.8A1.5 1.5 0 0 1 13.5 9.8V11"/>' },
   updated: { navy: '<path d="M20 12A8 8 0 0 1 5.7 16.9"/><path d="M4 12A8 8 0 0 1 18.3 7.1"/>', orange: '<path d="M18.6 2.8V7.2H14.2M5.4 21.2V16.8H9.8"/>' },
+  mail: { navy: '<rect x="3" y="5" width="18" height="14" rx="2"/>', orange: '<path d="M3.8 6.6 12 12.8 20.2 6.6"/>' },
+  clock: { navy: '<circle cx="12" cy="12" r="9"/>', orange: '<path d="M12 7V12L15.2 14"/>' },
+  timer: { navy: '<circle cx="12" cy="13.5" r="7.5"/><path d="M10 2.5H14M12 2.5V6"/>', orange: '<path d="M12 13.5 14.8 10.7"/>' },
 } as const;
 
 export type BrandIconName = keyof typeof ICONS;

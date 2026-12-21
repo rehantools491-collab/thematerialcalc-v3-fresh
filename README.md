@@ -1,4 +1,4 @@
-# MaterialCalc.com
+# MaterialCalc (thematerialcalc.com)
 
 Free construction calculators for homeowners, DIYers, and contractors.
 
@@ -113,5 +113,5 @@ See [DEPLOY.md](./DEPLOY.md) for complete Hostinger deployment instructions.
 - **Navy:** #1B365D
 - **Orange:** #E8862A
 - **Font:** Inter (400, 500, 600, 700)
-- **Domain:** materialcalc.com
+- **Domain:** thematerialcalc.com
 - **Email:** materialcalcsite@gmail.com

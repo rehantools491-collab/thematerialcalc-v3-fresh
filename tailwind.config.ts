@@ -22,12 +22,14 @@ const config: Config = {
           50: '#F5F6F8',
           100: '#E5E7EB',
           300: '#9CA3AF',
-          400: '#64748B',
+          // Secondary text slate: passes WCAG AA (≥4.5:1) on white, soft grey #F5F6F8 and the light result panels.
+          400: '#586479',
           600: '#374151',
         },
         success: '#059669',
         error: '#DC2626',
-        warning: '#D97706',
+        // Warning text/border: 4.84:1 on the #FFFBEB warning panel (WCAG AA).
+        warning: '#B45309',
         info: '#2563EB',
       },
       fontFamily: {

@@ -1,11 +1,11 @@
-# MaterialCalc.com — Deployment Guide
+# MaterialCalc (thematerialcalc.com) — Deployment Guide
 
 ## Prerequisites
 
 - Node.js 18+ installed on your local machine
 - npm or yarn package manager
 - Hostinger shared hosting account with file manager or FTP access
-- Domain materialcalc.com pointed to Hostinger nameservers
+- Domain thematerialcalc.com pointed to Hostinger nameservers
 
 ---
 
@@ -98,24 +98,24 @@ scp out/.htaccess username@your-server:/home/username/public_html/
 ## Step 6: Verify Deployment
 
 Test these URLs:
-- https://materialcalc.com/ (Homepage + Concrete Calculator)
-- https://materialcalc.com/concrete-slab-calculator/
-- https://materialcalc.com/concrete-cost-calculator/
-- https://materialcalc.com/concrete-footing-calculator/
-- https://materialcalc.com/concrete-bags-calculator/
-- https://materialcalc.com/about/
-- https://materialcalc.com/contact/
-- https://materialcalc.com/privacy-policy/
-- https://materialcalc.com/terms-of-service/
-- https://materialcalc.com/nonexistent-page (should show 404)
-- https://materialcalc.com/robots.txt
-- https://materialcalc.com/sitemap.xml
+- https://thematerialcalc.com/ (Homepage + Concrete Calculator)
+- https://thematerialcalc.com/concrete-slab-calculator/
+- https://thematerialcalc.com/concrete-cost-calculator/
+- https://thematerialcalc.com/concrete-footing-calculator/
+- https://thematerialcalc.com/concrete-bags-calculator/
+- https://thematerialcalc.com/about/
+- https://thematerialcalc.com/contact/
+- https://thematerialcalc.com/privacy-policy/
+- https://thematerialcalc.com/terms-of-service/
+- https://thematerialcalc.com/nonexistent-page (should show 404)
+- https://thematerialcalc.com/robots.txt
+- https://thematerialcalc.com/sitemap.xml
 
 ## Step 7: Submit to Search Engines
 
 1. Go to [Google Search Console](https://search.google.com/search-console/)
-2. Add and verify materialcalc.com
-3. Submit sitemap: `https://materialcalc.com/sitemap.xml`
+2. Add and verify thematerialcalc.com
+3. Submit sitemap: `https://thematerialcalc.com/sitemap.xml`
 4. Go to [Bing Webmaster Tools](https://www.bing.com/webmasters/)
 5. Add site and submit the same sitemap
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { SITE } from '@/lib/constants';
+import BrandIcon, { type BrandIconName } from '@/components/ui/BrandIcon';
 
 const SUBJECTS = [
   'Calculator Suggestion',
@@ -397,12 +398,12 @@ export function ContactSidebar() {
         <h3 className="text-lg font-bold text-navy mb-3">Contact Information</h3>
         <div className="bg-white rounded-xl p-5 border border-gray-100 space-y-4">
           {[
-            { icon: '✉', label: 'Email', value: <a href={`mailto:${SITE.email}`} className="text-orange hover:underline">{SITE.email}</a> },
-            { icon: '🕐', label: 'Business Hours', value: 'Monday – Friday, 9 AM – 5 PM' },
-            { icon: '⏱', label: 'Response Time', value: 'Usually within 24–48 hours' },
+            { icon: 'mail', label: 'Email', value: <a href={`mailto:${SITE.email}`} className="text-orange hover:underline">{SITE.email}</a> },
+            { icon: 'clock', label: 'Business Hours', value: 'Monday – Friday, 9 AM – 5 PM' },
+            { icon: 'timer', label: 'Response Time', value: 'Usually within 24–48 hours' },
           ].map((item) => (
             <div key={item.label} className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-lg bg-orange-light text-orange flex items-center justify-center text-sm shrink-0">{item.icon}</div>
+              <div className="w-9 h-9 rounded-lg bg-gray-50 flex items-center justify-center shrink-0"><BrandIcon name={item.icon as BrandIconName} size={20} /></div>
               <div>
                 <div className="text-xs font-semibold text-navy">{item.label}</div>
                 <div className="text-sm text-gray-600">{item.value}</div>

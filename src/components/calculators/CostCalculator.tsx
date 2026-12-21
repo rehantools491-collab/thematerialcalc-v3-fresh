@@ -117,6 +117,7 @@ export default function CostCalculator() {
               className={`w-10 h-5 rounded-full transition-colors relative ${laborOn ? 'bg-orange' : 'bg-gray-100'}`}
               role="switch"
               aria-checked={laborOn}
+              aria-label="Include labor cost"
             >
               <span className={`block w-4 h-4 bg-white rounded-full shadow transition-transform absolute top-0.5 ${laborOn ? 'translate-x-5' : 'translate-x-0.5'}`} />
             </button>

@@ -14,6 +14,13 @@
   *:focus-visible {
     @apply outline-2 outline-orange outline-offset-2;
   }
+  /* Links inside running text are underlined so they are not identified by colour alone (WCAG 1.4.1). */
+  p a.text-orange {
+    @apply underline decoration-1 underline-offset-2;
+  }
+  p a.text-orange:hover {
+    @apply text-orange-dark decoration-2;
+  }
 }
 
 @layer components {

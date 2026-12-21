@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import { calcBagsFromDimensions, calcBags, calcRectVolumeCuFt, formatNumber, formatCurrency, type BagsResult } from '@/lib/calculations';
 import { WASTE_OPTIONS, BAG_PRESETS } from '@/lib/constants';
 import Link from 'next/link';
+import BrandIcon from '@/components/ui/BrandIcon';
 
 export default function BagsCalculator() {
   const [mode, setMode] = useState<'dimensions' | 'volume'>('dimensions');
@@ -50,7 +51,7 @@ export default function BagsCalculator() {
   const copyResults = () => {
     if (!result) return;
     const lines = result.bags.map((b) => `${b.label}: ${b.bagsNeeded} bags${b.estimatedCost != null ? ` (~${formatCurrency(b.estimatedCost)})` : ''}`);
-    const text = `Concrete Bags Calculator\nVolume: ${formatNumber(result.cubicFeet)} cu ft (${formatNumber(result.cubicYards)} yd³)\n${lines.join('\n')}\nmaterialcalc.com`;
+    const text = `Concrete Bags Calculator\nVolume: ${formatNumber(result.cubicFeet)} cu ft (${formatNumber(result.cubicYards)} yd³)\n${lines.join('\n')}\nthematerialcalc.com`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -188,11 +189,11 @@ export default function BagsCalculator() {
         <div className="text-xs font-semibold text-navy uppercase tracking-wider mb-2">Next steps</div>
         <div className="space-y-2">
           <Link href="/concrete-cost-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-            <span className="text-[13px] font-medium text-gray-600">💰 Compare bag cost vs. truck delivery</span>
+            <span className="text-[13px] font-medium text-gray-600 inline-flex items-center gap-1.5"><BrandIcon name="dollar" size={18} />Compare bag cost vs. truck delivery</span>
             <span className="text-xs font-semibold text-orange ml-2">Cost calculator →</span>
           </Link>
           <Link href="/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-            <span className="text-[13px] font-medium text-gray-600">🔢 Need full yards instead of bags?</span>
+            <span className="text-[13px] font-medium text-gray-600 inline-flex items-center gap-1.5"><BrandIcon name="cube" size={18} />Need full yards instead of bags?</span>
             <span className="text-xs font-semibold text-orange ml-2">Concrete calculator →</span>
           </Link>
         </div>

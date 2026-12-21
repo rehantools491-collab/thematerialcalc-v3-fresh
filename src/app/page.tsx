@@ -2,15 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import ConcreteCalculator from '@/components/calculators/ConcreteCalculator';
 import ToolCard from '@/components/ui/ToolCard';
+import BrandIcon, { type BrandIconName } from '@/components/ui/BrandIcon';
 import FAQ from '@/components/ui/FAQ';
 import SchemaMarkup, { websiteSchema, organizationSchema, webAppSchema } from '@/components/seo/SchemaMarkup';
-import { CALCULATOR_TOOLS, COMMON_PROJECTS, SITE } from '@/lib/constants';
+import { CALCULATOR_TOOLS, COMMON_PROJECTS, SITE, OG_IMAGE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Concrete Calculator — Free Concrete Volume Calculator',
   description: 'Use MaterialCalc\'s free concrete calculator to find how much concrete you need in cubic yards, cubic feet, and cubic meters. Instant results for any project.',
   alternates: { canonical: '/' },
-  openGraph: {
+  openGraph: { images: [OG_IMAGE],
     title: 'Concrete Calculator — How Much Concrete Do I Need?',
     description: 'Calculate concrete volume for slabs, footings, and more. Free instant results in cubic yards.',
     url: '/',
@@ -69,7 +70,7 @@ export default function HomePage() {
                 name={tool.name}
                 slug={tool.slug}
                 description={tool.description}
-                color={tool.color}
+                icon={tool.icon}
                 cta={`Calculate ${tool.name.replace('Concrete ', '').replace(' Calculator', '').toLowerCase()}`}
               />
             ))}
@@ -164,15 +165,15 @@ export default function HomePage() {
           <p className="text-sm text-gray-400 text-center mb-8">Trusted by homeowners, DIYers, and contractors.</p>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-6 max-w-2xl mx-auto text-center">
             {[
-              { icon: '✓', title: 'Accurate', desc: 'Industry-standard formulas' },
-              { icon: '⚡', title: 'Free & instant', desc: 'No signup, no email' },
-              { icon: '📱', title: 'Mobile friendly', desc: 'Use on the jobsite' },
-              { icon: '🏗️', title: 'Built for projects', desc: 'Real construction needs' },
-              { icon: '🔒', title: 'Privacy first', desc: 'No data stored' },
-              { icon: '🔄', title: 'Always updated', desc: 'Quarterly price reviews' },
+              { icon: 'accuracy', title: 'Accurate', desc: 'Industry-standard formulas' },
+              { icon: 'fast', title: 'Free & instant', desc: 'No signup, no email' },
+              { icon: 'mobile', title: 'Mobile friendly', desc: 'Use on the jobsite' },
+              { icon: 'construction', title: 'Built for projects', desc: 'Real construction needs' },
+              { icon: 'privacy', title: 'Privacy first', desc: 'No data stored' },
+              { icon: 'updated', title: 'Always updated', desc: 'Quarterly price reviews' },
             ].map((v) => (
               <div key={v.title} className="py-3">
-                <div className="text-2xl mb-2">{v.icon}</div>
+                <div className="flex justify-center mb-2"><BrandIcon name={v.icon as BrandIconName} size={32} /></div>
                 <h3 className="text-sm font-semibold text-navy mb-0.5">{v.title}</h3>
                 <p className="text-xs text-gray-400">{v.desc}</p>
               </div>

@@ -425,23 +425,6 @@ export function ContactSidebar() {
           </ul>
         </div>
       </div>
-
-      <div>
-        <h3 className="text-lg font-bold text-navy mb-2">Follow Us</h3>
-        <p className="text-sm text-gray-400 mb-3">Stay updated on new calculators and features.</p>
-        <div className="flex gap-2.5">
-          {[
-            { label: 'Facebook', href: SITE.social.facebook, text: 'FB' },
-            { label: 'Instagram', href: SITE.social.instagram, text: 'IG' },
-            { label: 'LinkedIn', href: SITE.social.linkedin, text: 'LI' },
-          ].map((s) => (
-            <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label}
-              className="w-10 h-10 rounded-lg border border-gray-100 flex items-center justify-center text-sm font-semibold text-gray-400 hover:border-orange hover:text-orange hover:bg-orange-light transition-colors">
-              {s.text}
-            </a>
-          ))}
-        </div>
-      </div>
     </aside>
   );
 }

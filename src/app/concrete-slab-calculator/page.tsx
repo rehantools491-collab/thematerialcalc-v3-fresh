@@ -4,13 +4,13 @@ import SlabCalculator from '@/components/calculators/SlabCalculator';
 import FAQ from '@/components/ui/FAQ';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import SchemaMarkup, { webAppSchema } from '@/components/seo/SchemaMarkup';
-import { CALCULATOR_TOOLS } from '@/lib/constants';
+import { CALCULATOR_TOOLS, OG_IMAGE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Concrete Slab Calculator — How Much Concrete for a Slab?',
   description: 'Use MaterialCalc\'s free concrete slab calculator to find how much concrete you need for a patio, driveway, or garage slab. Instant results in cubic yards.',
   alternates: { canonical: '/concrete-slab-calculator/' },
-  openGraph: {
+  openGraph: { images: [OG_IMAGE],
     title: 'Concrete Slab Calculator — Calculate Slab Volume Instantly',
     description: 'Enter your slab dimensions and get concrete volume in cubic yards. Free calculator for patios, driveways, and garage floors.',
     url: '/concrete-slab-calculator/',
@@ -56,6 +56,10 @@ export default function ConcreteSlabPage() {
           <h2 className="heading-2 mb-4">How to Calculate Concrete for a Slab</h2>
           <h3 className="heading-3 mb-2">Slab Volume Formula</h3>
           <div className="formula-box mb-4">Volume = Length (ft) × Width (ft) × Thickness (in) ÷ 12 ÷ 27 = Cubic Yards</div>
+          <figure className="my-6 bg-white border border-gray-100 rounded-lg p-4 overflow-x-auto">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/diagrams/diagram-concrete-slab.svg" alt="Concrete slab diagram showing length (L), width (W) and thickness (T); volume equals L × W × T." width={813} height={498} loading="lazy" decoding="async" className="w-full h-auto min-w-[560px]" />
+          </figure>
           <p className="text-base text-gray-600 leading-relaxed mb-4">Multiply your slab&apos;s length and width in feet, then multiply by the thickness converted from inches to feet (divide inches by 12). Divide the total by 27 to convert cubic feet to cubic yards.</p>
           <p className="text-base text-gray-600 leading-relaxed mb-4">Mixing bagged concrete yourself? The <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link> converts your slab volume into 40, 60 or 80 lb bags, and the <Link href="/concrete-cost-calculator/" className="text-orange hover:underline">concrete cost calculator</Link> estimates materials, delivery and labor for the pour.</p>
 

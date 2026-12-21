@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Breadcrumb from '@/components/layout/Breadcrumb';
-import { SITE } from '@/lib/constants';
+import { SITE, OG_IMAGE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'MaterialCalc\'s privacy policy. Learn how we handle your data, cookies, analytics, and your privacy rights when using our free construction calculators.',
   alternates: { canonical: '/privacy-policy/' },
-  openGraph: { title: 'Privacy Policy — MaterialCalc', url: '/privacy-policy/' },
+  openGraph: { images: [OG_IMAGE], title: 'Privacy Policy — MaterialCalc', url: '/privacy-policy/' },
 };
 
 export default function PrivacyPage() {

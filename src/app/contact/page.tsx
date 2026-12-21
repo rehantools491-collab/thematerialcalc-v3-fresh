@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { OG_IMAGE } from '@/lib/constants';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import ContactForm, { ContactSidebar } from '@/components/pages/ContactForm';
 
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   description:
     'Contact MaterialCalc for calculator suggestions, partnerships, website feedback, or general support. We typically respond within 24–48 hours.',
   alternates: { canonical: '/contact/' },
-  openGraph: {
+  openGraph: { images: [OG_IMAGE],
     title: 'Contact MaterialCalc — Get in Touch',
     description:
       'Have a question, suggestion, or partnership inquiry? Contact MaterialCalc.',

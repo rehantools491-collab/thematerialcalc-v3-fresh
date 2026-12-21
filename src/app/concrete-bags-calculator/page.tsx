@@ -4,14 +4,14 @@ import BagsCalculator from '@/components/calculators/BagsCalculator';
 import FAQ from '@/components/ui/FAQ';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import SchemaMarkup, { webAppSchema } from '@/components/seo/SchemaMarkup';
-import { CALCULATOR_TOOLS } from '@/lib/constants';
+import { CALCULATOR_TOOLS, OG_IMAGE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Concrete Bags Calculator — How Many Bags Do You Need?',
   description:
     'Use MaterialCalc\'s free concrete bags calculator to find how many 40, 50, 60, or 80 lb bags you need. Compare bag sizes, costs, and plan your purchase.',
   alternates: { canonical: '/concrete-bags-calculator/' },
-  openGraph: {
+  openGraph: { images: [OG_IMAGE],
     title: 'Concrete Bags Calculator — Compare Bag Sizes & Plan Your Purchase',
     description:
       'Enter project dimensions or volume to see how many bags of concrete you need. Side-by-side comparison of all bag sizes with cost estimates.',
@@ -146,6 +146,10 @@ export default function ConcreteBagsPage() {
           <div className="formula-box mb-4">
             Bags = Total Volume (cu&nbsp;ft) ÷ Yield per Bag (cu&nbsp;ft) — round UP
           </div>
+          <figure className="my-6 bg-white border border-gray-100 rounded-lg p-4 overflow-x-auto">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/diagrams/diagram-concrete-bag-yield.svg" alt="Concrete bag yield diagram: an 80 lb bag makes about 0.60 cubic feet, a 60 lb bag about 0.45 and a 40 lb bag about 0.30." width={959} height={297} loading="lazy" decoding="async" className="w-full h-auto min-w-[640px]" />
+          </figure>
           <p className="text-base text-gray-600 leading-relaxed mb-4">
             Calculate your project volume in cubic feet (length × width × depth in feet),
             then divide by the yield of your chosen bag size. Always round up to the next

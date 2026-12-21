@@ -4,13 +4,13 @@ import CostCalculator from '@/components/calculators/CostCalculator';
 import FAQ from '@/components/ui/FAQ';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import SchemaMarkup, { webAppSchema } from '@/components/seo/SchemaMarkup';
-import { CALCULATOR_TOOLS } from '@/lib/constants';
+import { CALCULATOR_TOOLS, OG_IMAGE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Concrete Cost Calculator — Estimate Your Project Cost',
   description: 'Use MaterialCalc\'s free concrete cost calculator to estimate materials, delivery, and labor costs for your project. Get an itemized breakdown instantly.',
   alternates: { canonical: '/concrete-cost-calculator/' },
-  openGraph: { title: 'Concrete Cost Calculator — How Much Does Concrete Cost?', description: 'Estimate total concrete project cost with an itemized breakdown.', url: '/concrete-cost-calculator/' },
+  openGraph: { images: [OG_IMAGE], title: 'Concrete Cost Calculator — How Much Does Concrete Cost?', description: 'Estimate total concrete project cost with an itemized breakdown.', url: '/concrete-cost-calculator/' },
 };
 
 const FAQ_ITEMS = [

@@ -10,15 +10,19 @@ const config: Config = {
           light: '#2A4F7F',
         },
         orange: {
-          DEFAULT: '#E8862A',
-          dark: '#C97222',
+          // Accessible action orange: links, orange text, primary buttons (5.18:1 on white).
+          DEFAULT: '#C2410C',
+          // Hover/pressed state for action orange (7.31:1 on white).
+          dark: '#9A3412',
           light: '#FFF3E6',
+          // Safety orange: decorative accents only, never text (Brand Spec v1.1).
+          accent: '#E8862A',
         },
         gray: {
           50: '#F5F6F8',
           100: '#E5E7EB',
           300: '#9CA3AF',
-          400: '#6B7280',
+          400: '#64748B',
           600: '#374151',
         },
         success: '#059669',
@@ -27,7 +31,7 @@ const config: Config = {
         info: '#2563EB',
       },
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        sans: ['var(--font-inter)', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
       },
       maxWidth: {
         container: '1200px',

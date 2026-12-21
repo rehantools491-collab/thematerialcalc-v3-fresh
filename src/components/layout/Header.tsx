@@ -4,14 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CALCULATOR_TOOLS, NAV_LINKS } from '@/lib/constants';
-
-const ICON_COLORS = {
-  orange: 'bg-orange-light text-orange',
-  blue: 'bg-[#E6F1FB] text-info',
-  green: 'bg-[#ECFDF5] text-success',
-  pink: 'bg-[#FBEAF0] text-[#D4537E]',
-  purple: 'bg-[#EEEDFE] text-[#534AB7]',
-} as const;
+import BrandIcon from '@/components/ui/BrandIcon';
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -20,18 +13,15 @@ export default function Header() {
   return (
     <header className="bg-white border-b border-gray-100 sticky top-0 z-50">
       <div className="container-main h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="MaterialCalc Home">
-          <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
-            <rect x="4" y="8" width="24" height="24" rx="2" fill="#1B365D" />
-            <rect x="12" y="8" width="24" height="24" rx="2" fill="#1B365D" opacity="0.7" />
-            <line x1="16" y1="8" x2="16" y2="32" stroke="#E8862A" strokeWidth="2" />
-            <line x1="24" y1="8" x2="24" y2="32" stroke="#E8862A" strokeWidth="2" />
-            <line x1="12" y1="16" x2="36" y2="16" stroke="#E8862A" strokeWidth="2" />
-            <line x1="12" y1="24" x2="36" y2="24" stroke="#E8862A" strokeWidth="2" />
-            <rect x="28" y="14" width="6" height="6" fill="#fff" rx="1" />
-            <rect x="28" y="24" width="6" height="8" fill="#fff" rx="1" />
-          </svg>
-          <span className="text-xl font-bold text-navy tracking-tight">MaterialCalc</span>
+        <Link href="/" className="flex items-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/brand/materialcalc-logo-horizontal.svg"
+            alt="MaterialCalc"
+            width={160}
+            height={36}
+            className="h-9 w-auto"
+          />
         </Link>
 
         {/* Desktop Nav */}
@@ -64,8 +54,8 @@ export default function Header() {
                     className="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-600 hover:bg-gray-50 hover:text-orange transition-colors"
                     role="menuitem"
                   >
-                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 ${ICON_COLORS[tool.color]}`}>
-                      ■
+                    <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-gray-50">
+                      <BrandIcon name={tool.icon} size={20} />
                     </span>
                     <span>
                       <span className="block font-medium text-navy text-sm">{tool.name}</span>

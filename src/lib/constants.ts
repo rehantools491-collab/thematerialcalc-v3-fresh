@@ -4,12 +4,18 @@ export const SITE = {
   url: 'https://www.thematerialcalc.com',
   email: 'materialcalcsite@gmail.com',
   description: 'Free construction calculators for homeowners, DIYers, and contractors.',
-  social: {
-    facebook: 'https://www.facebook.com/materialcalc',
-    instagram: 'https://www.instagram.com/materialcalc',
-    linkedin: 'https://www.linkedin.com/company/materialcalc',
-  },
+  // Official social profiles. Add a URL here only once that profile genuinely exists
+  // (Brand Identity Specification v1.1, section 11). Empty = no social links are shown.
+  social: {} as Record<string, string>,
 } as const;
+
+// Default social sharing image for Open Graph and X/Twitter (Brand Identity Specification v1.1, section 9).
+export const OG_IMAGE = {
+  url: '/images/brand/og-default-1200x630.png',
+  width: 1200,
+  height: 630,
+  alt: 'MaterialCalc – Free Construction Calculators – thematerialcalc.com',
+};
 
 export const NAV_LINKS = [
   { label: 'Home', href: '/' },

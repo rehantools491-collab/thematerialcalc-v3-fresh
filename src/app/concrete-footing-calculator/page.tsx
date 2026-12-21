@@ -4,13 +4,13 @@ import FootingCalculator from '@/components/calculators/FootingCalculator';
 import FAQ from '@/components/ui/FAQ';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import SchemaMarkup, { webAppSchema } from '@/components/seo/SchemaMarkup';
-import { CALCULATOR_TOOLS } from '@/lib/constants';
+import { CALCULATOR_TOOLS, OG_IMAGE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Concrete Footing Calculator — Calculate Footing Volume',
   description: 'Use MaterialCalc\'s free concrete footing calculator for deck posts, piers, wall footings, and columns. Rectangular and round shapes supported.',
   alternates: { canonical: '/concrete-footing-calculator/' },
-  openGraph: { title: 'Concrete Footing Calculator — Deck, Pier & Column Footings', description: 'Calculate concrete volume for rectangular or cylindrical footings.', url: '/concrete-footing-calculator/' },
+  openGraph: { images: [OG_IMAGE], title: 'Concrete Footing Calculator — Deck, Pier & Column Footings', description: 'Calculate concrete volume for rectangular or cylindrical footings.', url: '/concrete-footing-calculator/' },
 };
 
 const FAQ_ITEMS = [
@@ -48,6 +48,10 @@ export default function ConcreteFootingPage() {
           <div className="formula-box mb-4">Volume = Length (ft) × Width (ft) × Depth (ft)</div>
           <h3 className="heading-3 mb-2">Cylindrical (Round) Footing Formula</h3>
           <div className="formula-box mb-4">Volume = π × (Diameter ÷ 2)² × Depth — all in feet</div>
+          <figure className="my-6 bg-white border border-gray-100 rounded-lg p-4 overflow-x-auto">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/diagrams/diagram-concrete-footing.svg" alt="Concrete footing diagram: a round footing measured by diameter and depth, and a rectangular footing measured by length, width and depth." width={959} height={563} loading="lazy" decoding="async" className="w-full h-auto min-w-[640px]" />
+          </figure>
           <p className="text-base text-gray-600 leading-relaxed mb-4">Convert inches to feet by dividing by 12. Multiply the volume per footing by the number of footings for your total. Divide cubic feet by 27 to get cubic yards.</p>
           <p className="text-base text-gray-600 leading-relaxed mb-4">Deck, fence and pier footings are often filled with bagged concrete; the <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link> shows how many 40, 60 or 80 lb bags you need. For a full slab rather than individual footings, use the <Link href="/concrete-slab-calculator/" className="text-orange hover:underline">concrete slab calculator</Link>.</p>
 

@@ -1,26 +1,19 @@
 import Link from 'next/link';
+import BrandIcon, { type BrandIconName } from '@/components/ui/BrandIcon';
 
 interface ToolCardProps {
   name: string;
   slug: string;
   description: string;
-  color: 'orange' | 'blue' | 'green' | 'pink' | 'purple';
+  icon: BrandIconName;
   cta: string;
 }
 
-const COLOR_MAP = {
-  orange: 'bg-orange-light text-orange',
-  blue: 'bg-[#E6F1FB] text-info',
-  green: 'bg-[#ECFDF5] text-success',
-  pink: 'bg-[#FBEAF0] text-[#D4537E]',
-  purple: 'bg-[#EEEDFE] text-[#534AB7]',
-} as const;
-
-export default function ToolCard({ name, slug, description, color, cta }: ToolCardProps) {
+export default function ToolCard({ name, slug, description, icon, cta }: ToolCardProps) {
   return (
     <Link href={slug} className="tool-card group">
-      <div className={`w-10 h-10 rounded-[10px] flex items-center justify-center text-lg mb-3 ${COLOR_MAP[color]}`}>
-        ■
+      <div className="w-10 h-10 rounded-[10px] flex items-center justify-center mb-3 bg-gray-50">
+        <BrandIcon name={icon} size={24} />
       </div>
       <h3 className="text-[15px] font-semibold text-navy mb-1.5">{name}</h3>
       <p className="text-[13px] text-gray-400 leading-relaxed mb-3">{description}</p>

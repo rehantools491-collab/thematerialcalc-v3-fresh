@@ -4,6 +4,7 @@ import { useState, useCallback, useRef } from 'react';
 import { calcSlab, formatNumber, type SlabResult } from '@/lib/calculations';
 import { WASTE_OPTIONS, SLAB_PRESETS } from '@/lib/constants';
 import Link from 'next/link';
+import BrandIcon from '@/components/ui/BrandIcon';
 
 type Unit = 'imperial' | 'metric';
 
@@ -117,7 +118,7 @@ export default function SlabCalculator() {
 
   const copyResults = () => {
     if (!result || !totals) return;
-    const text = `Concrete Slab Calculator Results\nSlabs: ${result.slabs}\nVolume with ${result.waste * 100}% waste: ${formatNumber(totals.cuYd)} yd³ (${formatNumber(totals.cuFt)} ft³ / ${formatNumber(totals.cuM)} m³)\nArea: ${formatNumber(totals.sqFt)} sq ft (${formatNumber(totals.sqM)} m²)\nBags: ~${result.slab.bags80} × 80 lb or ~${result.slab.bags60} × 60 lb\nmaterialcalc.com`;
+    const text = `Concrete Slab Calculator Results\nSlabs: ${result.slabs}\nVolume with ${result.waste * 100}% waste: ${formatNumber(totals.cuYd)} yd³ (${formatNumber(totals.cuFt)} ft³ / ${formatNumber(totals.cuM)} m³)\nArea: ${formatNumber(totals.sqFt)} sq ft (${formatNumber(totals.sqM)} m²)\nBags: ~${result.slab.bags80} × 80 lb or ~${result.slab.bags60} × 60 lb\nthematerialcalc.com`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -240,11 +241,11 @@ export default function SlabCalculator() {
         <div className="text-xs font-semibold text-navy uppercase tracking-wider mb-2">Next steps</div>
         <div className="space-y-2">
           <Link href="/concrete-cost-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-            <span className="text-[13px] font-medium text-gray-600">💰 Estimate the cost of this project</span>
+            <span className="text-[13px] font-medium text-gray-600 inline-flex items-center gap-1.5"><BrandIcon name="dollar" size={18} />Estimate the cost of this project</span>
             <span className="text-xs font-semibold text-orange ml-2">Cost calculator →</span>
           </Link>
           <Link href="/concrete-bags-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-            <span className="text-[13px] font-medium text-gray-600">📦 Buying bags instead?</span>
+            <span className="text-[13px] font-medium text-gray-600 inline-flex items-center gap-1.5"><BrandIcon name="bag" size={18} />Buying bags instead?</span>
             <span className="text-xs font-semibold text-orange ml-2">Bags calculator →</span>
           </Link>
         </div>

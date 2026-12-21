@@ -42,7 +42,7 @@ export function organizationSchema() {
     logo: `${SITE.url}/images/logo.png`,
     email: SITE.email,
     description: SITE.description,
-    sameAs: Object.values(SITE.social),
+    ...(Object.values(SITE.social).length > 0 ? { sameAs: Object.values(SITE.social) } : {}),
   };
 }
 

@@ -81,8 +81,8 @@ export default function ConcreteCalculator() {
     const v = result.volume;
     const wastePct = result.waste * 100;
     const text = isMetric
-      ? `Concrete Calculator Results\nVolume: ${formatNumber(v.cubicMeters)} m³ (${formatNumber(v.cubicYards)} cubic yards / ${formatNumber(v.cubicFeet)} cu ft)\nWith ${wastePct}% waste: ${formatNumber(v.withWaste.cubicMeters)} m³\nCalculated at materialcalc.com`
-      : `Concrete Calculator Results\nVolume: ${formatNumber(v.cubicYards)} cubic yards (${formatNumber(v.cubicFeet)} cu ft / ${formatNumber(v.cubicMeters)} m³)\nWith ${wastePct}% waste: ${formatNumber(v.withWaste.cubicYards)} cubic yards\nCalculated at materialcalc.com`;
+      ? `Concrete Calculator Results\nVolume: ${formatNumber(v.cubicMeters)} m³ (${formatNumber(v.cubicYards)} cubic yards / ${formatNumber(v.cubicFeet)} cu ft)\nWith ${wastePct}% waste: ${formatNumber(v.withWaste.cubicMeters)} m³\nCalculated at thematerialcalc.com`
+      : `Concrete Calculator Results\nVolume: ${formatNumber(v.cubicYards)} cubic yards (${formatNumber(v.cubicFeet)} cu ft / ${formatNumber(v.cubicMeters)} m³)\nWith ${wastePct}% waste: ${formatNumber(v.withWaste.cubicYards)} cubic yards\nCalculated at thematerialcalc.com`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

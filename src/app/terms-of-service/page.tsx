@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Breadcrumb from '@/components/layout/Breadcrumb';
-import { SITE } from '@/lib/constants';
+import { SITE, OG_IMAGE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
   description: 'Terms of Service for MaterialCalc.com. Read our terms covering calculator usage, limitations of liability, and website policies.',
   alternates: { canonical: '/terms-of-service/' },
-  openGraph: { title: 'Terms of Service — MaterialCalc', url: '/terms-of-service/' },
+  openGraph: { images: [OG_IMAGE], title: 'Terms of Service — MaterialCalc', url: '/terms-of-service/' },
 };
 
 const SECTIONS = [

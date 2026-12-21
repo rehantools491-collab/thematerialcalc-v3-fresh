@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import { calcFootingRect, calcFootingCylindrical, formatNumber, type FootingResult } from '@/lib/calculations';
 import { WASTE_OPTIONS, FOOTING_PRESETS } from '@/lib/constants';
 import Link from 'next/link';
+import BrandIcon from '@/components/ui/BrandIcon';
 
 export default function FootingCalculator() {
   const [shape, setShape] = useState<'rectangular' | 'cylindrical'>('rectangular');
@@ -53,7 +54,7 @@ export default function FootingCalculator() {
 
   const copyResults = () => {
     if (!result) return;
-    const text = `Concrete Footing Results\nPer footing: ${formatNumber(result.volumePerFooting.cuYd)} yd³\nTotal (${count}): ${formatNumber(result.totalVolume.cuYd)} yd³\nWith waste: ${formatNumber(result.withWaste.cuYd)} yd³\n80 lb bags: ~${result.bags80}\nmaterialcalc.com`;
+    const text = `Concrete Footing Results\nPer footing: ${formatNumber(result.volumePerFooting.cuYd)} yd³\nTotal (${count}): ${formatNumber(result.totalVolume.cuYd)} yd³\nWith waste: ${formatNumber(result.withWaste.cuYd)} yd³\n80 lb bags: ~${result.bags80}\nthematerialcalc.com`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -166,11 +167,11 @@ export default function FootingCalculator() {
         <div className="text-xs font-semibold text-navy uppercase tracking-wider mb-2">Next steps</div>
         <div className="space-y-2">
           <Link href="/concrete-bags-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-            <span className="text-[13px] font-medium text-gray-600">📦 Calculate bags needed for your footing</span>
+            <span className="text-[13px] font-medium text-gray-600 inline-flex items-center gap-1.5"><BrandIcon name="bag" size={18} />Calculate bags needed for your footing</span>
             <span className="text-xs font-semibold text-orange ml-2">Bags calculator →</span>
           </Link>
           <Link href="/concrete-cost-calculator/" className="block p-3 border border-dashed border-gray-300 rounded-lg hover:bg-[#FFFBF5] hover:border-orange transition-colors">
-            <span className="text-[13px] font-medium text-gray-600">💰 Estimate footing project cost</span>
+            <span className="text-[13px] font-medium text-gray-600 inline-flex items-center gap-1.5"><BrandIcon name="dollar" size={18} />Estimate footing project cost</span>
             <span className="text-xs font-semibold text-orange ml-2">Cost calculator →</span>
           </Link>
         </div>

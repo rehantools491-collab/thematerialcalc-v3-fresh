@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { CALCULATOR_TOOLS } from '@/lib/constants';
+import { CALCULATOR_TOOLS, MATERIAL_CALCULATORS } from '@/lib/constants';
 
 export default function Footer() {
   return (
     <footer className="bg-navy pt-12 pb-6">
       <div className="container-main">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-10">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-8 md:gap-10">
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
             <Link href="/" className="inline-flex items-center">
@@ -29,6 +29,16 @@ export default function Footer() {
             {CALCULATOR_TOOLS.map((tool) => (
               <Link key={tool.slug} href={tool.slug} className="block text-sm text-white/60 mb-1.5 hover:text-white transition-colors">
                 {tool.name.replace('Concrete ', '')}
+              </Link>
+            ))}
+          </div>
+
+          {/* Material calculators */}
+          <div>
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Material Calculators</h4>
+            {MATERIAL_CALCULATORS.map((tool) => (
+              <Link key={tool.slug} href={tool.slug} className="block text-sm text-white/60 mb-1.5 hover:text-white transition-colors">
+                {tool.name}
               </Link>
             ))}
           </div>

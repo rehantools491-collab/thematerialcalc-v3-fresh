@@ -117,3 +117,13 @@ export const COMMON_PROJECTS = [
   { project: 'Garage (24×24)', size: '576 sq ft', depth: '6 inches', yards: '~10.7' },
   { project: 'Footing (12" round)', size: '36" deep', depth: '—', yards: '~0.09 each' },
 ] as const;
+
+// Material calculators added in Phase 3. Listed in the header dropdown, mobile menu and footer.
+// Kept separate from CALCULATOR_TOOLS so the homepage grid and existing Related sections are unchanged.
+export const MATERIAL_CALCULATORS = [
+  { name: 'Asphalt Calculator', slug: '/asphalt-calculator/', shortDesc: 'Tons of hot mix for paving' },
+  { name: 'Dirt Calculator', slug: '/dirt-calculator/', shortDesc: 'Fill dirt and topsoil' },
+  { name: 'Brick Calculator', slug: '/brick-calculator/', shortDesc: 'Bricks and mortar for a wall' },
+  { name: 'Rebar Calculator', slug: '/rebar-calculator/', shortDesc: 'Bars and weight for a slab' },
+  { name: 'Gravel Calculator', slug: '/gravel-calculator/', shortDesc: 'Yards, tons and bags of stone' },
+] as const;

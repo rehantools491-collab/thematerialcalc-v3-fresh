@@ -32,8 +32,17 @@ function plain(text: string): string {
 }
 const GREETING: Msg = {
   role: 'assistant',
-  text: 'Hi! I can work out concrete for slabs, footings, pours, bags and cost using the MaterialCalc calculators. What are you building?',
+  text: 'Hi! I can work out concrete (slabs, footings, pours, bags and cost), gravel, dirt and asphalt using the MaterialCalc calculators. What are you building?',
 };
+
+interface Usage { remaining: number; limit: number; siteAvailable: boolean; resetsAt: string | null }
+
+/** Reset time in the visitor's own time zone, e.g. "1:00 PM". */
+function localTime(iso: string | null): string {
+  if (!iso) return 'midnight US Pacific time';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? 'midnight US Pacific time' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
 
 export default function ChatPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [ack, setAck] = useState(false);
@@ -41,7 +50,9 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
   const [messages, setMessages] = useState<Msg[]>([GREETING]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [usage, setUsage] = useState<{ remaining: number; limit: number } | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [usageError, setUsageError] = useState(false);
+  const [viewport, setViewport] = useState<{ bottom: number; height: number } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const headingId = 'mc-chat-title';
@@ -56,11 +67,42 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
   useEffect(() => { if (open && ack) inputRef.current?.focus(); }, [open, ack]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [messages, busy]);
 
+  // Phones: keep the panel above the on-screen keyboard. The visual viewport shrinks when the
+  // keyboard opens; the panel's bottom and height follow it, so the input stays visible.
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!open || !vv) return;
+    const update = () => {
+      if (window.innerWidth >= 640) { setViewport(null); return; }
+      const bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setViewport(bottom > 0 ? { bottom, height: Math.round(vv.height) } : null);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); };
+  }, [open]);
+
+  // The real allowance from the server, before the first message. Reading it counts nothing.
+  useEffect(() => {
+    if (!open || usage) return;
+    let cancelled = false;
+    fetch('/api/chat/', { method: 'GET', cache: 'no-store' })
+      .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => {
+        if (cancelled) return;
+        if (ok && typeof d?.remaining === 'number') setUsage({ remaining: d.remaining, limit: d.limit, siteAvailable: d.siteAvailable !== false, resetsAt: d.resetsAt ?? null });
+        else setUsageError(true);
+      })
+      .catch(() => { if (!cancelled) setUsageError(true); });
+    return () => { cancelled = true; };
+  }, [open, usage]);
+
   if (!open) return null;
 
   const send = async () => {
     const text = input.trim();
-    if (!text || busy) return;
+    if (!text || busy || outOfMessages) return;
     const next: Msg[] = [...messages, { role: 'user', text }];
     setMessages(next);
     setInput('');
@@ -74,11 +116,19 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
         body: JSON.stringify({ messages: history, page: window.location.pathname, ack: true }),
       });
       const data = await res.json().catch(() => null);
-      if (data && typeof data.remaining === 'number') setUsage({ remaining: data.remaining, limit: data.limit });
+      if (data && typeof data.remaining === 'number') {
+        setUsage((u) => ({
+          remaining: data.remaining, limit: data.limit,
+          siteAvailable: data.scope === 'site' ? false : u?.siteAvailable ?? true,
+          resetsAt: data.resetsAt ?? u?.resetsAt ?? null,
+        }));
+      }
       if (res.ok && data && typeof data.reply === 'string') {
         setMessages((m) => [...m, { role: 'assistant', text: data.reply, results: Array.isArray(data.results) ? data.results : [] }]);
       } else {
-        setMessages((m) => [...m, { role: 'notice', text: data?.message ?? 'Something went wrong. Please try again.' }]);
+        let text: string = data?.message ?? 'Something went wrong. Please try again.';
+        if (data?.scope === 'visitor_day' || data?.scope === 'site') text = text.replace('midnight US Pacific time', `${localTime(data.resetsAt ?? null)} your time (midnight US Pacific)`);
+        setMessages((m) => [...m, { role: 'notice', text }]);
       }
     } catch {
       setMessages((m) => [...m, { role: 'notice', text: 'Can\'t reach the assistant. Please check your connection and try again.' }]);
@@ -87,6 +137,15 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
     }
   };
 
+  const outOfMessages = !!usage && (usage.remaining <= 0 || !usage.siteAvailable);
+  const counter = usage
+    ? !usage.siteAvailable
+      ? `Assistant limit reached for today · resets ${localTime(usage.resetsAt)}`
+      : usage.remaining <= 0
+        ? `0 of ${usage.limit} left · resets ${localTime(usage.resetsAt)}`
+        : `${usage.remaining} of ${usage.limit} messages left today`
+    : usageError ? 'Could not check your allowance' : 'Checking your allowance…';
+
   const clear = () => { setMessages([GREETING]); setInput(''); inputRef.current?.focus(); };
 
   return (
@@ -94,6 +153,7 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
       role="dialog"
       aria-modal="false"
       aria-labelledby={headingId}
+      style={viewport ? { bottom: viewport.bottom, height: Math.min(viewport.height - 8, Math.round(viewport.height * 0.95)) } : undefined}
       className="fixed z-50 inset-x-0 bottom-0 h-[85dvh] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[390px] sm:h-[600px] sm:max-h-[calc(100dvh-6rem)] bg-white border border-gray-100 shadow-2xl rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden"
     >
       {/* Header */}
@@ -107,13 +167,14 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
         {ack && (
           <button type="button" onClick={clear} className="text-xs font-medium text-gray-500 hover:text-orange px-2 py-1 rounded">Clear</button>
         )}
-        <button type="button" onClick={onClose} aria-label="Close the assistant" className="h-8 w-8 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-50 hover:text-navy">
+        <button type="button" onClick={onClose} aria-label="Close the assistant" className="h-11 w-11 sm:h-8 sm:w-8 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-50 hover:text-navy">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
         </button>
       </div>
 
       {!ack ? (
         /* Testing notice: must be accepted before any message is sent */
+        <div className="flex-1 min-h-0 flex flex-col">
         <div className="flex-1 overflow-y-auto px-5 py-5 text-sm text-gray-600 space-y-3">
           <p className="text-[11px] font-bold uppercase tracking-wide text-orange">AI testing preview</p>
           <p>This assistant is being tested and is only for <strong>authorized adult testers (18+)</strong>.</p>
@@ -123,13 +184,17 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
             <li>MaterialCalc does not save your conversation. Only an anonymous daily message count is kept.</li>
             <li>Results are estimates for planning. Project plans, local codes and a qualified professional come first.</li>
           </ul>
-          <label className="flex items-start gap-2 pt-1 text-gray-700">
+        </div>
+        {/* Kept in view on short screens: the notice scrolls, the confirmation does not */}
+        <div className="border-t border-gray-100 bg-white px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 text-sm">
+          <label className="flex items-start gap-2 text-gray-700">
             <input type="checkbox" checked={ackChecked} onChange={(e) => setAckChecked(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#C2410C]" />
             <span>I am an authorized tester aged 18 or over, and I understand this notice.</span>
           </label>
           <button type="button" disabled={!ackChecked} onClick={() => setAck(true)} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
             Start testing
           </button>
+        </div>
         </div>
       ) : (
         <>
@@ -177,15 +242,16 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
-                placeholder="e.g. Concrete for a 10 by 12 ft slab"
-                className="flex-1 resize-none rounded-lg border border-gray-100 px-3 py-2 text-sm text-gray-700 focus:border-orange focus:ring-2 focus:ring-orange/10 focus:outline-none"
+                disabled={outOfMessages}
+                placeholder={outOfMessages ? 'No messages left today' : 'e.g. Concrete for a 10 by 12 ft slab, 4 in thick'}
+                className="flex-1 resize-none rounded-lg border border-gray-100 px-3 py-2 text-base sm:text-sm text-gray-700 disabled:bg-gray-50 focus:border-orange focus:ring-2 focus:ring-orange/10 focus:outline-none"
               />
-              <button type="button" onClick={() => void send()} disabled={busy || !input.trim()} className="h-10 px-4 rounded-lg bg-orange text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#9A3412]">
+              <button type="button" onClick={() => void send()} disabled={busy || !input.trim() || outOfMessages} className="h-11 sm:h-10 px-4 rounded-lg bg-orange text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#9A3412]">
                 Send
               </button>
             </div>
             <div className="flex justify-between mt-1 text-[11px] text-gray-400">
-              <span>{usage ? `${usage.remaining} of ${usage.limit} messages left today` : 'Estimates only · no personal details please'}</span>
+              <span aria-live="polite">{counter}</span>
               <span>{input.length}/{MAX_CHARS}</span>
             </div>
           </div>

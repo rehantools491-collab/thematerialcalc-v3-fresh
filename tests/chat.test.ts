@@ -3,14 +3,40 @@
 // Run with: npm test
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { runTool, TOOL_DECLARATIONS } from '../src/lib/chat/tools.ts';
+import { runTool as realRunTool, TOOL_DECLARATIONS } from '../src/lib/chat/tools.ts';
 import { handleChat } from '../src/lib/chat/handler.ts';
 import { readConfig, missingSettings } from '../src/lib/chat/config.ts';
-import { pacificDay, hashVisitor, visitorIp } from '../src/lib/chat/limits.ts';
+import { pacificDay, hashVisitor, visitorIp, resetsAt } from '../src/lib/chat/limits.ts';
 import { systemInstruction } from '../src/lib/chat/prompt.ts';
-import { notGivenByVisitor, numbersIn, unitSystemsIn } from '../src/lib/chat/provenance.ts';
+import { notGivenByVisitor as realNotGiven, numbersIn, unitSystemsIn, unitsAfter } from '../src/lib/chat/provenance.ts';
 import { slabFromInput, concreteFromInput, footingFromInput, costFromInput, bagsFromInput, lengthToFeet, depthToInches } from '../src/lib/concreteInputs.ts';
 import { formatNumber, formatCurrency, M3_PER_FT3 } from '../src/lib/calculations.ts';
+import { calcGravel, calcDirt, calcAsphalt, GRAVEL_MATERIALS, DIRT_MATERIALS, ASPHALT_DENSITY } from '../src/lib/materialCalcs.ts';
+import { toFeet, toInches } from '../src/lib/chat/units.ts';
+
+// ── Older tests describe a whole call in one unit system ({ unit: 'imperial', length: 10 }).
+// Tools now take each measurement with its own unit ({ length: { value: 10, unit: 'ft' } });
+// legacy() turns the old form into the new one exactly as Gemini is told to send it.
+const LEGACY_UNITS: Record<string, { imperial: string; metric: string }> = {
+  length: { imperial: 'ft', metric: 'm' }, width: { imperial: 'ft', metric: 'm' },
+  depth: { imperial: 'in', metric: 'cm' }, thickness: { imperial: 'in', metric: 'cm' },
+  diameter: { imperial: 'in', metric: 'cm' }, volume: { imperial: 'cu_ft', metric: 'm3' },
+};
+function legacy(tool: string, args: unknown): unknown {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return args;
+  const a = { ...(args as Record<string, unknown>) };
+  if (!('unit' in a)) return a;
+  const sys = a.unit; delete a.unit;
+  if (sys !== 'imperial' && sys !== 'metric') return a;
+  for (const [k, u] of Object.entries(LEGACY_UNITS)) {
+    if (a[k] === undefined) continue;
+    const unit = tool === 'footing_concrete' && k === 'width' ? u[sys === 'imperial' ? 'imperial' : 'metric'].replace('ft', 'in').replace(/^m$/, 'cm') : u[sys];
+    a[k] = { value: a[k], unit };
+  }
+  return a;
+}
+const runTool = (name: string, args: unknown, conv?: Parameters<typeof realRunTool>[2]) => realRunTool(name, legacy(name, args), conv);
+const notGivenByVisitor = (args: Record<string, unknown>, conv: Parameters<typeof realNotGiven>[1]) => realNotGiven(legacy('any', args) as Record<string, unknown>, conv);
 
 // ── Fakes ─────────────────────────────────────────────────────────────────────
 
@@ -32,6 +58,8 @@ function fakeWorld(opts: { gemini?: GeminiScript[]; redisDown?: boolean } = {}) 
         if (op === 'INCR') { const v = (store.get(key) ?? 0) + 1; store.set(key, v); return { result: v }; }
         if (op === 'GET') return { result: store.has(key) ? String(store.get(key)) : null };
         if (op === 'EXPIRE') return { result: 1 };
+        if (op === 'DECR') { const v = (store.get(key) ?? 0) - 1; store.set(key, v); return { result: v }; }
+        if (op === 'SET') { store.set(key, Number(c[2])); return { result: 'OK' }; }
         return { error: 'unknown command' };
       });
       return new Response(JSON.stringify(out), { status: 200 });
@@ -60,7 +88,7 @@ const ENV = {
 
 const text = (t: string) => () => ({ json: { candidates: [{ content: { role: 'model', parts: [{ text: t }] }, finishReason: 'STOP' }] } });
 const call = (name: string, args: Record<string, unknown>, signature = 'sig-abc') => () => ({
-  json: { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name, args }, thoughtSignature: signature }] }, finishReason: 'STOP' }] },
+  json: { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name, args: legacy(name, args) }, thoughtSignature: signature }] }, finishReason: 'STOP' }] },
 });
 
 function chatRequest(messages: { role: string; text: string }[], o: { ack?: boolean; origin?: string; ip?: string; method?: string; body?: string } = {}) {
@@ -77,9 +105,9 @@ const at = (minutesLater: number) => () => new Date(NOW.getTime() + minutesLater
 // ── Tools: same results as the calculator pages ───────────────────────────────
 
 describe('Calculator tools match the calculator pages', () => {
-  test('5 tools are declared, each with a description and required fields', () => {
-    assert.deepEqual(TOOL_DECLARATIONS.map((t) => t.name), ['concrete_volume', 'slab_concrete', 'footing_concrete', 'concrete_cost', 'concrete_bags']);
-    for (const t of TOOL_DECLARATIONS) assert.ok(t.description.length > 20 && t.parameters.required.length >= 2);
+  test('8 tools are declared, each with a description and required fields', () => {
+    assert.deepEqual(TOOL_DECLARATIONS.map((t) => t.name), ['concrete_volume', 'slab_concrete', 'footing_concrete', 'concrete_cost', 'concrete_bags', 'gravel_estimate', 'dirt_estimate', 'asphalt_estimate']);
+    for (const t of TOOL_DECLARATIONS) assert.ok(t.description.length > 20 && t.parameters.required.includes('waste_percent'));
   });
 
   test('slab 10 x 12 ft x 4 in, 2 slabs, 10%: 3.26 yd3, 147 x 80 lb, 196 x 60 lb (same as slabFromInput)', () => {
@@ -205,7 +233,7 @@ describe('Tools refuse bad or missing input instead of guessing', () => {
   const err = (o: ReturnType<typeof runTool>) => { assert.ok(!o.ok); return o.forModel; };
 
   test('missing unit, or a waste value not on the page, is an error', () => {
-    assert.match(err(runTool('slab_concrete', { ...slab, unit: undefined })).error, /unit must be/);
+    assert.match(err(runTool('slab_concrete', { ...slab, unit: undefined })).error, /must be a number with its unit/);
     assert.match(err(runTool('slab_concrete', { ...slab, waste_percent: 12 })).error, /0, 5, 10 or 15/);
     assert.match(err(runTool('slab_concrete', { ...slab, waste_percent: undefined })).error, /Ask the visitor/);
   });
@@ -262,7 +290,7 @@ describe('Chat endpoint: the slab conversation from the brief', () => {
       history.push({ role: 'assistant', text: body.reply });
       return body;
     };
-    assert.equal((await say('I need concrete for a 10 by 12 slab.', 0)).reply, 'What thickness do you need?');
+    assert.equal((await say('I need concrete for a 10 by 12 ft slab.', 0)).reply, 'What thickness do you need?');
     assert.equal((await say('4 inches.', 0)).reply, 'How many slabs are you building?');
     assert.equal((await say('2.', 1)).reply, 'Do you want to include extra material for waste? 10% is the usual choice.');
     const final = await say('Yes, 10%.', 2);
@@ -296,14 +324,14 @@ describe('Chat endpoint: the slab conversation from the brief', () => {
     assert.ok(!g.url.includes('key='));
     assert.equal((g.headers as Record<string, string>)['x-goog-api-key'], 'test-key-not-real');
     assert.equal(g.body.generationConfig.maxOutputTokens, 500);
-    assert.equal(g.body.tools[0].functionDeclarations.length, 5);
+    assert.equal(g.body.tools[0].functionDeclarations.length, 8);
     assert.match(g.body.systemInstruction.parts[0].text, /Never calculate, estimate or convert/);
     assert.match(g.body.systemInstruction.parts[0].text, /There is no sand calculator/);
   });
 
   test('a tool error goes back to Gemini, and no result card is shown', async () => {
     const w = fakeWorld({ gemini: [call('slab_concrete', { length: 10, width: 12, thickness: 4, slabs: -2, unit: 'imperial', waste_percent: 10 }), text('The number of slabs must be 1 or more. How many slabs?')] });
-    const res = await handleChat(chatRequest([{ role: 'user', text: '10x12 slab 4 in, -2 slabs, 10%' }]), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) });
+    const res = await handleChat(chatRequest([{ role: 'user', text: '10x12 ft slab 4 in, -2 slabs, 10%' }]), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) });
     const body = await res.json();
     assert.deepEqual(body.results, []);
     assert.equal(w.geminiBodies[1].body.contents.at(-1).parts[0].functionResponse.response.error, 'Number of slabs must be a whole number of 1 or more.');
@@ -313,8 +341,8 @@ describe('Chat endpoint: the slab conversation from the brief', () => {
     const w = fakeWorld({
       gemini: [
         () => ({ json: { candidates: [{ content: { role: 'model', parts: [
-          { functionCall: { name: 'slab_concrete', args: { length: 10, width: 10, thickness: 4, slabs: 1, unit: 'imperial', waste_percent: 10 } } },
-          { functionCall: { name: 'concrete_bags', args: { volume: 10, unit: 'imperial', waste_percent: 10 } } },
+          { functionCall: { name: 'slab_concrete', args: legacy('slab_concrete', { length: 10, width: 10, thickness: 4, slabs: 1, unit: 'imperial', waste_percent: 10 }) } },
+          { functionCall: { name: 'concrete_bags', args: legacy('concrete_bags', { volume: 10, unit: 'imperial', waste_percent: 10 }) } },
         ] } }] } }),
         text('Here are both results.'),
       ],
@@ -345,8 +373,8 @@ describe('Chat endpoint: access and request checks', () => {
     const res = await handleChat(chatRequest(msgs), { env: { ...ENV, CHAT_ENABLED: undefined } });
     assert.equal(res.status, 404);
   });
-  test('GET is refused (405); other origins are refused (403)', async () => {
-    assert.equal((await handleChat(chatRequest(msgs, { method: 'GET' }), { env: ENV })).status, 405);
+  test('PUT is refused (405); other origins are refused (403)', async () => {
+    assert.equal((await handleChat(chatRequest(msgs, { method: 'PUT' }), { env: ENV })).status, 405);
     assert.equal((await handleChat(chatRequest(msgs, { origin: 'https://evil.example' }), { env: ENV })).status, 403);
   });
   test('missing settings: 503 "not set up", without saying which secret', async () => {
@@ -508,28 +536,31 @@ describe('Chat helpers', () => {
 describe('Never guess: every calculator value must come from the visitor', () => {
   const slab = { length: 10, width: 12, thickness: 4, slabs: 1, unit: 'imperial', waste_percent: 10 };
   test('live bug 23 Dec: "10 by 12 slab" + "4 inches" -> Gemini assumed 1 slab and 10% waste: both refused', () => {
-    const conv = { userTexts: ['I need concrete for a 10 by 12 slab.', '4 inches.'], lastAssistant: 'How thick will the slab be? Would you like 10% extra for waste?' };
+    const conv = { userTexts: ['I need concrete for a 10 by 12 ft slab.', '4 inches.'], lastAssistant: 'How thick will the slab be? Would you like 10% extra for waste?' };
     assert.deepEqual(notGivenByVisitor(slab, conv), ['slabs', 'waste_percent']);
   });
   test('"yes" to the 10% the assistant offered is accepted; a stated count is accepted', () => {
-    const conv = { userTexts: ['10 by 12 slab, 4 inches, 1 slab', 'yes please'], lastAssistant: 'Do you want to add 10% extra for waste?' };
+    const conv = { userTexts: ['10 by 12 ft slab, 4 inches, 1 slab', 'yes please'], lastAssistant: 'Do you want to add 10% extra for waste?' };
     assert.deepEqual(notGivenByVisitor(slab, conv), []);
   });
   test('"yes" does not accept a value the assistant never offered', () => {
-    const conv = { userTexts: ['10 by 12 slab, 4 inches, 1 slab', 'yes'], lastAssistant: 'Do you want extra for waste?' };
+    const conv = { userTexts: ['10 by 12 ft slab, 4 inches, 1 slab', 'yes'], lastAssistant: 'Do you want extra for waste?' };
     assert.deepEqual(notGivenByVisitor(slab, conv), ['waste_percent']);
   });
   test('"no waste" allows 0%; number words count ("two slabs")', () => {
     const conv = { userTexts: ['10 by 12 ft slab, 4 inches thick, two slabs, no waste'], lastAssistant: '' };
     assert.deepEqual(notGivenByVisitor({ ...slab, slabs: 2, waste_percent: 0 }, conv), []);
   });
-  test('missing unit is refused ("10 by 12, 4 thick")', () => {
+  test('missing unit is refused ("10 by 12, 4 thick"): every measurement needs its own unit', () => {
     const conv = { userTexts: ['slab 10 by 12, 4 thick, 2 slabs, 10% waste'], lastAssistant: '' };
-    assert.deepEqual(notGivenByVisitor({ ...slab, slabs: 2 }, conv), ['unit']);
+    assert.deepEqual(notGivenByVisitor({ ...slab, slabs: 2 }, conv), ['length unit', 'width unit', 'thickness unit']);
+    // "4 inches" alone does not make 10 and 12 feet: Gemini must ask
+    const conv2 = { userTexts: ['slab 10 by 12, 4 inches, 2 slabs, 10% waste'], lastAssistant: '' };
+    assert.deepEqual(notGivenByVisitor({ ...slab, slabs: 2 }, conv2), ['length unit', 'width unit']);
   });
   test('a value Gemini converted itself is refused (3 m passed as 9.84 ft)', () => {
     const conv = { userTexts: ['3 m by 3 m, 10 cm deep, 10% waste'], lastAssistant: '' };
-    assert.deepEqual(notGivenByVisitor({ length: 9.84, width: 9.84, depth: 3.94, unit: 'imperial', waste_percent: 10 }, conv), ['length', 'width', 'depth', 'unit']);
+    assert.deepEqual(notGivenByVisitor({ length: 9.84, width: 9.84, depth: 3.94, unit: 'imperial', waste_percent: 10 }, conv), ['length', 'width', 'depth']);
     assert.deepEqual(notGivenByVisitor({ length: 3, width: 3, depth: 10, unit: 'metric', waste_percent: 10 }, conv), []);
   });
   test('price presets by name only when the assistant offered that price', () => {
@@ -560,5 +591,186 @@ describe('Never guess: every calculator value must come from the visitor', () =>
     const s = systemInstruction('/');
     assert.match(s, /Do not assume 1 slab, 10% waste or feet/);
     assert.match(s, /Plain text only\. No markdown/);
+  });
+});
+
+
+// ── Post-audit fixes (24 Dec) ─────────────────────────────────────────────────
+
+const m = (value: number, unit: string) => ({ value, unit });
+
+describe('Units: each measurement keeps the unit the visitor wrote (audit: mm vs cm trap)', () => {
+  test('imperial 10 ft x 10 ft x 4 in = 1.23 yd³ (33.33 ft³), as the homepage', () => {
+    const out = realRunTool('concrete_volume', { length: m(10, 'ft'), width: m(10, 'ft'), depth: m(4, 'in'), waste_percent: 0 });
+    assert.ok(out.ok);
+    assert.deepEqual(out.card.rows.slice(0, 2), [['Volume', '1.23 yd³'], ['Cubic feet', '33.33 ft³']]);
+  });
+  test('metric 3 m x 3 m x 100 mm = 0.90 m³ (not 9 m³), same as the homepage with 10 cm', () => {
+    const out = realRunTool('concrete_volume', { length: m(3, 'm'), width: m(3, 'm'), depth: m(100, 'mm'), waste_percent: 0 });
+    const page = concreteFromInput({ length: 3, width: 3, depth: 10, unit: 'metric', waste: 0 });
+    assert.ok(out.ok && page.ok);
+    assert.equal(out.card.rows[2][1], '0.90 m³');
+    assert.equal(out.card.rows[2][1], `${formatNumber(page.result.cubicMeters)} m³`);
+  });
+  test('80 lb bags for 1.23 yd³: 56 (from the bags function, 33.21 cu ft)', () => {
+    const out = realRunTool('concrete_bags', { volume: m(1.23, 'cu_yd'), waste_percent: 0 });
+    const page = bagsFromInput({ mode: 'volume', volume: 1.23 * 27, waste: 0, prices: { 40: '', 50: '', 60: '', 80: '' } });
+    assert.ok(out.ok && page.ok);
+    const row80 = out.card.rows.find(([k]) => k.startsWith('80'));
+    assert.equal(row80?.[1], String(page.result.bags.find((b) => b.label.startsWith('80'))?.bagsNeeded));
+    assert.equal(row80?.[1], '56');
+  });
+  test('exact conversion factors (same as the pages)', () => {
+    assert.equal(toFeet(m(3, 'm')), 3 / 0.3048);
+    assert.equal(toInches(m(10, 'cm')), 10 / 2.54);
+    assert.equal(toInches(m(100, 'mm')), 100 / 25.4);
+    assert.equal(toFeet(m(2, 'yd')), 6);
+    assert.ok(Number.isNaN(toFeet(m(3, 'furlong'))));
+  });
+  test('"100 mm" passed as 100 cm is refused; passed as 100 mm is accepted', () => {
+    const conv = { userTexts: ['3 m x 3 m x 100 mm slab, no waste'], lastAssistant: '' };
+    const base = { length: m(3, 'm'), width: m(3, 'm'), waste_percent: 0 };
+    assert.deepEqual(realNotGiven({ ...base, depth: m(100, 'cm') }, conv), ['depth unit']);
+    assert.deepEqual(realNotGiven({ ...base, depth: m(100, 'mm') }, conv), []);
+    assert.deepEqual(realNotGiven({ ...base, depth: m(10, 'cm') }, conv), ['depth']); // converted by Gemini
+    assert.deepEqual([...unitsAfter('3 m x 3 m x 100 mm', 100)], ['mm']);
+    assert.deepEqual([...unitsAfter('3 m x 3 m x 100 mm', 3)], ['m']);
+  });
+  test('unsupported unit or a bare number is refused with the field named', () => {
+    const e1 = realRunTool('concrete_volume', { length: m(3, 'furlong'), width: m(3, 'm'), depth: m(10, 'cm'), waste_percent: 0 });
+    const e2 = realRunTool('concrete_volume', { length: 3, width: m(3, 'm'), depth: m(10, 'cm'), waste_percent: 0 });
+    assert.ok(!e1.ok && !e2.ok);
+    assert.equal(e1.forModel.field, 'length');
+    assert.equal(e2.forModel.field, 'length');
+  });
+});
+
+describe('Gravel, dirt and asphalt tools: same functions and ranges as the pages', () => {
+  const area = { length: m(20, 'ft'), width: m(10, 'ft') };
+  test('gravel 20 x 10 ft x 4 in, loose, 10%: identical to calcGravel', () => {
+    const out = realRunTool('gravel_estimate', { ...area, depth: m(4, 'in'), material: 'loose', waste_percent: 10 });
+    const r = calcGravel({ areaFt2: 200, depthIn: 4, density: GRAVEL_MATERIALS.loose.density as number, waste: 0.1, bagFt3: 0.5 });
+    assert.ok(out.ok);
+    assert.equal(out.card.rows[0][1], `${formatNumber(r.orderYd3)} cubic yards (${formatNumber(r.tons)} tons)`);
+    assert.equal(out.card.rows[3][1], r.bags.toLocaleString('en-US'));
+  });
+  test('dirt 20 x 10 ft x 6 in topsoil, 10%: identical to calcDirt', () => {
+    const out = realRunTool('dirt_estimate', { ...area, depth: m(6, 'in'), material: 'topsoil', waste_percent: 10 });
+    const t = DIRT_MATERIALS.topsoil;
+    const r = calcDirt({ areaFt2: 200, depthFt: 0.5, density: t.density as number, compaction: t.compaction, waste: 0.1, truckYd3: 10 });
+    assert.ok(out.ok);
+    assert.equal(out.card.rows[0][1], `${formatNumber(r.orderYd3)} cubic yards (${formatNumber(r.orderM3)} m³)`);
+  });
+  test('asphalt 20 x 10 ft x 3 in, 5%: identical to calcAsphalt; metric input reports tonnes', () => {
+    const out = realRunTool('asphalt_estimate', { ...area, thickness: m(3, 'in'), waste_percent: 5 });
+    const r = calcAsphalt({ areaFt2: 200, thicknessIn: 3, density: ASPHALT_DENSITY, waste: 0.05, metric: false });
+    assert.ok(out.ok);
+    assert.equal(out.card.rows[1][1], `${formatNumber(r.tonsOrder)} tons`);
+    const metric = realRunTool('asphalt_estimate', { length: m(6, 'm'), width: m(3, 'm'), thickness: m(75, 'mm'), waste_percent: 5 });
+    assert.ok(metric.ok);
+    assert.match(metric.card.rows[0][1], /tonnes/);
+  });
+  test('out-of-range, zero, negative and absurd values get the page messages', () => {
+    const bad = (name: string, a: Record<string, unknown>) => { const o = realRunTool(name, a); assert.ok(!o.ok); return o.forModel.error; };
+    assert.match(bad('gravel_estimate', { ...area, depth: m(40, 'in'), material: 'loose', waste_percent: 10 }), /Enter 0.5 to 36 in/);
+    assert.match(bad('gravel_estimate', { ...area, depth: m(4, 'in'), material: 'loose', waste_percent: 60 }), /Enter 0 to 50%/);
+    assert.match(bad('gravel_estimate', { length: m(6000, 'ft'), width: m(10, 'ft'), depth: m(4, 'in'), material: 'loose', waste_percent: 10 }), /Enter 0.1 to 5,000 ft/);
+    assert.match(bad('gravel_estimate', { length: m(0, 'ft'), width: m(10, 'ft'), depth: m(4, 'in'), material: 'loose', waste_percent: 10 }), /greater than 0/);
+    assert.match(bad('dirt_estimate', { ...area, depth: m(-1, 'ft'), material: 'fill', waste_percent: 10 }), /greater than 0/);
+    assert.match(bad('dirt_estimate', { ...area, depth: m(60, 'ft'), material: 'fill', waste_percent: 10 }), /0.5 in to 50 ft/);
+    assert.match(bad('asphalt_estimate', { ...area, thickness: m(20, 'in'), waste_percent: 5 }), /Enter 0.5 to 12 in/);
+    assert.match(bad('gravel_estimate', { ...area, depth: m(4, 'in'), waste_percent: 10 }), /material/);
+    assert.match(bad('dirt_estimate', { ...area, depth: m(4, 'in'), material: 'sand', waste_percent: 10 }), /material/);
+    assert.match(bad('asphalt_estimate', { thickness: m(3, 'in'), waste_percent: 5 }), /length: missing/);
+    assert.ok(!realRunTool('concrete_volume', { length: m(-10, 'ft'), width: m(10, 'ft'), depth: m(4, 'in'), waste_percent: 0 }).ok);
+  });
+  test('material must come from the visitor', () => {
+    const args = { ...area, depth: m(4, 'in'), material: 'base', waste_percent: 10 };
+    assert.deepEqual(realNotGiven(args, { userTexts: ['20 x 10 ft, 4 in of gravel, 10% waste'], lastAssistant: '' }), ['material']);
+    assert.deepEqual(realNotGiven(args, { userTexts: ['20 x 10 ft, 4 in crushed stone base, 10% waste'], lastAssistant: '' }), []);
+  });
+});
+
+describe('Allowance status and refunds (audit: counter disagreed with server)', () => {
+  const msgs = [{ role: 'user', text: 'hi' }];
+  const statusReq = (headers: Record<string, string> = { 'sec-fetch-site': 'same-origin', 'x-forwarded-for': '203.0.113.7' }) =>
+    new Request('https://preview.test/api/chat/', { method: 'GET', headers });
+
+  test('GET shows the real allowance before the first message and counts nothing', async () => {
+    const w = fakeWorld();
+    const res = await handleChat(statusReq(), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.deepEqual(body, { remaining: 10, limit: 10, perMinute: 3, siteAvailable: true, resetsAt: '2026-12-24T08:00:00.000Z' });
+    assert.ok(w.commands.every((c) => c[0] === 'GET'));
+  });
+  test('GET matches the server after messages; another site or a request without browser headers is refused', async () => {
+    const w = fakeWorld({ gemini: [text('a'), text('b')] });
+    await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) });
+    await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(1) });
+    assert.equal((await (await handleChat(statusReq(), { env: ENV, fetchImpl: w.fetchImpl, now: at(2) })).json()).remaining, 8);
+    assert.equal((await handleChat(statusReq({ origin: 'https://evil.example' }), { env: ENV, fetchImpl: w.fetchImpl })).status, 403);
+    assert.equal((await handleChat(statusReq({}), { env: ENV, fetchImpl: w.fetchImpl })).status, 403);
+  });
+  test('GET says when the site-wide cap is used up, so the UI never promises messages it cannot send', async () => {
+    const w = fakeWorld();
+    w.store.set('mc:chat:site:2026-12-23', 100);
+    const body = await (await handleChat(statusReq(), { env: { ...ENV, CHAT_SITE_DAILY_GEMINI_CALLS: '100' }, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    assert.equal(body.siteAvailable, false);
+    assert.equal(body.remaining, 10);
+  });
+  test('site cap reached: refused BEFORE the visitor is counted; scope "site"', async () => {
+    const w = fakeWorld({ gemini: [text('never')] });
+    w.store.set('mc:chat:site:2026-12-23', 100);
+    const res = await handleChat(chatRequest(msgs), { env: { ...ENV, CHAT_SITE_DAILY_GEMINI_CALLS: '100' }, fetchImpl: w.fetchImpl, now: at(0) });
+    const body = await res.json();
+    assert.equal(res.status, 429);
+    assert.deepEqual([body.error, body.scope, body.remaining], ['site_limit', 'site', 10]);
+    assert.match(body.message, /not your personal limit/);
+    assert.equal(w.geminiBodies.length, 0);
+    assert.equal(w.store.get('mc:chat:site:2026-12-23'), 100);
+  });
+  test('Gemini quota (429): message not counted for the visitor or the site; scope "gemini_quota"', async () => {
+    const w = fakeWorld({ gemini: [() => ({ status: 429, json: { error: { status: 'RESOURCE_EXHAUSTED' } } })] });
+    const res = await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) });
+    const body = await res.json();
+    assert.deepEqual([res.status, body.error, body.scope, body.remaining], [503, 'quota', 'gemini_quota', 10]);
+    assert.equal(w.store.get(`mc:chat:day:${hashVisitor('203.0.113.7', ENV.CHAT_IP_HASH_SALT)}:2026-12-23`), 0);
+    assert.equal(w.store.get('mc:chat:site:2026-12-23'), 0);
+  });
+  test('Gemini timeout or network error: visitor refunded; the site call stays counted (Google may have used it)', async () => {
+    const w = fakeWorld({ gemini: [() => ({ throws: 'network' as const })] });
+    const body = await (await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    assert.deepEqual([body.error, body.scope, body.remaining], ['unavailable', 'service', 10]);
+    assert.equal(w.store.get('mc:chat:site:2026-12-23'), 1);
+  });
+  test('site cap reached mid-conversation (tool round): visitor refunded, site counter not pushed over the cap', async () => {
+    const w = fakeWorld({ gemini: [call('concrete_bags', { volume: 10, unit: 'imperial', waste_percent: 10 }), text('never sent')] });
+    const body = await (await handleChat(chatRequest(msgs), { env: { ...ENV, CHAT_SITE_DAILY_GEMINI_CALLS: '1' }, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    assert.deepEqual([body.error, body.remaining], ['site_limit', 10]);
+    assert.equal(w.store.get('mc:chat:site:2026-12-23'), 1);
+  });
+  test('daily limit: scope "visitor_day" with the reset time; per-minute: scope "visitor_minute"', async () => {
+    const w = fakeWorld({ gemini: Array.from({ length: 10 }, () => text('ok')) });
+    for (let i = 0; i < 10; i++) await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(i) });
+    const body = await (await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(30) })).json();
+    assert.deepEqual([body.error, body.scope, body.remaining, body.resetsAt], ['rate_day', 'visitor_day', 0, '2026-12-24T08:00:00.000Z']);
+  });
+  test('refusals are logged by kind only: no IP, no visitor hash, no message text', async () => {
+    const lines: string[] = [];
+    const orig = console.warn;
+    console.warn = (x: unknown) => { lines.push(String(x)); };
+    try {
+      const w = fakeWorld({ gemini: [() => ({ status: 429, json: {} })] });
+      await handleChat(chatRequest([{ role: 'user', text: 'secret project text' }], { ip: '198.51.100.44' }), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) });
+    } finally { console.warn = orig; }
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /"kind":"gemini_quota"/);
+    for (const bad of ['198.51.100.44', hashVisitor('198.51.100.44', ENV.CHAT_IP_HASH_SALT), 'secret project', 'test-key-not-real']) assert.ok(!lines[0].includes(bad));
+  });
+  test('reset time is the next midnight US Pacific (PST and PDT)', () => {
+    assert.equal(resetsAt(new Date('2026-12-24T07:59:00Z')), '2026-12-24T08:00:00.000Z');
+    assert.equal(resetsAt(new Date('2026-12-24T08:00:00Z')), '2026-12-25T08:00:00.000Z');
+    assert.equal(resetsAt(new Date('2026-07-01T12:00:00Z')), '2026-07-02T07:00:00.000Z');
   });
 });

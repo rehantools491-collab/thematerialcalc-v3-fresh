@@ -1,7 +1,8 @@
 // "Never guess" guard. Before a calculator runs, every value Gemini passes must have been given
-// by the visitor in their own messages: the number itself, and the unit system. Values Gemini
-// assumed (1 slab, 10% waste) or converted itself (3 m → 9.84 ft) are refused, and Gemini is told
-// to ask the visitor instead.
+// by the visitor in their own messages: the number itself, and the exact unit (ft, in, m, cm, mm…).
+// Values Gemini assumed (1 slab, 10% waste), converted itself (3 m → 9.84 ft) or put in the wrong
+// unit (100 mm passed as 100 cm) are refused, and Gemini is told to ask the visitor instead.
+import { isMeasurement, UNIT_PATTERNS, type AnyUnit } from './units.ts';
 
 export interface Conversation {
   userTexts: string[];   // the visitor's messages, oldest first
@@ -45,27 +46,60 @@ const AFFIRM = /\b(yes|yeah|yep|yup|sure|ok|okay|fine|default|standard|usual|rec
 const NO_WASTE = /\b(no waste|without waste|zero waste|no extra|none|0 ?%)\b/;
 const PRICE_WORDS: [RegExp, number][] = [[/\blow\b/, 125], [/\baverage\b/, 150], [/\bhigh\b/, 175]];
 
-const NUMERIC_FIELDS = [
-  'length', 'width', 'depth', 'thickness', 'diameter', 'volume', 'slabs', 'count', 'waste_percent',
-  'price_per_cubic_yard', 'delivery_fee', 'labor_per_sqft', 'price_40lb', 'price_50lb', 'price_60lb', 'price_80lb',
+const PLAIN_FIELDS = [
+  'slabs', 'count', 'waste_percent', 'price_per_cubic_yard', 'delivery_fee', 'labor_per_sqft',
+  'price_40lb', 'price_50lb', 'price_60lb', 'price_80lb',
 ] as const;
+const MEASURE_FIELDS = ['length', 'width', 'depth', 'thickness', 'diameter', 'volume', 'area'] as const;
+
+// Units in the order they are tried after a number ("100 mm" must not also read as "100 m").
+const UNIT_AFTER_NUMBER: [AnyUnit, RegExp][] = [
+  ['sq_ft', /^\s*(sq\.?\s*ft|square\s*f(ee|oo)t|ft²|ft2)/], ['sq_yd', /^\s*(sq\.?\s*yd|square\s*yards?)/],
+  ['sq_m', /^\s*(sq\.?\s*m\b|square\s*met(er|re)s?|m²|m2\b)/], ['cu_ft', /^\s*(cu\.?\s*ft|cubic\s*f(ee|oo)t|ft³|ft3)/],
+  ['cu_yd', /^\s*(cu\.?\s*yd|cubic\s*yards?|yd³|yd3)/], ['m3', /^\s*(m³|m3\b|cubic\s*met(er|re)s?|cu\.?\s*m\b)/],
+  ['mm', /^\s*(mm\b|millimet(er|re)s?)/], ['cm', /^\s*(cm\b|centimet(er|re)s?)/], ['m', /^\s*(m\b|met(er|re)s?)/],
+  ['in', /^\s*(in\b(?!\s+[a-z])|inch(es)?|")/], ['ft', /^\s*(ft\b|feet|foot|')/], ['yd', /^\s*(yd|yds|yards?)\b/],
+];
+
+/** Units written directly after this number anywhere in the text (e.g. "100 mm" → mm). */
+export function unitsAfter(text: string, value: number): Set<AnyUnit> {
+  const t = text.toLowerCase().replace(/(\d),(?=\d{3}\b)/g, '$1');
+  const out = new Set<AnyUnit>();
+  for (const m of t.matchAll(/-?\d+(?:\.\d+)?/g)) {
+    if (Number(m[0]) !== value) continue;
+    const rest = t.slice((m.index ?? 0) + m[0].length);
+    const hit = UNIT_AFTER_NUMBER.find(([, re]) => re.test(rest));
+    if (hit) out.add(hit[0]);
+  }
+  return out;
+}
+
+const MATERIAL_WORDS: Record<string, RegExp> = {
+  loose: /\b(gravel|rock|pea ?gravel|river ?rock|stone)\b/,
+  base: /\b(base|crushed|road ?base|compacted)\b/,
+  fill: /\bfill\b/,
+  topsoil: /\btop ?soil\b/,
+  clayDry: /\bdry\b[^.]*\bclay\b|\bclay\b[^.]*\bdry\b/,
+  clayWet: /\bwet\b[^.]*\bclay\b|\bclay\b[^.]*\bwet\b/,
+};
 
 /** Names of the arguments the visitor did not give. Empty = all values came from the visitor. */
 export function notGivenByVisitor(args: Record<string, unknown>, conv: Conversation): string[] {
   const all = conv.userTexts.join('\n');
+  const lower = all.toLowerCase();
   const latest = (conv.userTexts[conv.userTexts.length - 1] ?? '').toLowerCase();
   const assistant = conv.lastAssistant.toLowerCase();
   const nums = numbersIn(all);
   const missing: string[] = [];
 
-  for (const field of NUMERIC_FIELDS) {
+  for (const field of PLAIN_FIELDS) {
     const v = args[field];
     if (typeof v !== 'number' || !Number.isFinite(v)) continue; // absent or invalid: the calculator check handles it
     if (field === 'waste_percent') {
       // Waste must be written as a percent by the visitor ("10%", "15 percent"), so a "10" from
       // "10 by 12" is never read as 10% waste.
       if (percentsIn(all).has(v)) continue;
-      if (v === 0 && NO_WASTE.test(all.toLowerCase())) continue;
+      if (v === 0 && NO_WASTE.test(lower)) continue;
       if (AFFIRM.test(latest) && percentsIn(assistant).has(v)) continue; // "yes" to a waste % the assistant offered
       missing.push(field);
       continue;
@@ -75,11 +109,23 @@ export function notGivenByVisitor(args: Record<string, unknown>, conv: Conversat
     missing.push(field);
   }
 
-  const unit = args.unit;
-  if ((unit === 'imperial' || unit === 'metric') && !unitSystemsIn(all).has(unit)) missing.push('unit');
+  for (const field of MEASURE_FIELDS) {
+    const m = args[field];
+    if (m === undefined || m === null || !isMeasurement(m)) continue; // shape errors: the tool check handles it
+    const v = m.value, unit = m.unit as AnyUnit;
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    if (!nums.has(v)) { missing.push(field); continue; }
+    if (!(unit in UNIT_PATTERNS) || !UNIT_PATTERNS[unit].test(lower)) { missing.push(`${field} unit`); continue; }
+    // The number was written with a different unit and never with this one: "100 mm" passed as cm.
+    const after = unitsAfter(all, v);
+    if (after.size > 0 && !after.has(unit)) missing.push(`${field} unit`);
+  }
+
+  const material = args.material;
+  if (typeof material === 'string' && material in MATERIAL_WORDS && !MATERIAL_WORDS[material].test(lower)) missing.push('material');
   return missing;
 }
 
 export function notGivenMessage(fields: string[]): string {
-  return `These values were not given by the visitor: ${fields.join(', ')}. Ask the visitor for them in plain words (for "unit", ask whether the measurements are in feet/inches or metres/centimetres). Do not assume, default or convert any value.`;
+  return `These values were not given by the visitor: ${fields.join(', ')}. Ask the visitor for them in plain words (for a unit, ask which unit the visitor's measurement is in, e.g. feet, inches, metres, centimetres or millimetres). Do not assume, default or convert any value.`;
 }

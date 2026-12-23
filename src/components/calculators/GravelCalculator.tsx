@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { calcGravel, areaFt2 as shapeArea, GRAVEL_MATERIALS, type GravelMaterial, type Shape, M_PER_FT, CM_PER_IN, M2_PER_FT2, KGM3_PER_LBFT3, M3_PER_YD3, TONNE_PER_TON, L_PER_FT3 } from '@/lib/materialCalcs';
 import { useUnitFields, rangeError, percentError, priceError } from '@/components/materials/useUnitFields';
+import { LENGTH_FT, DIAMETER_FT, AREA_FT2, GRAVEL_DEPTH_IN, GRAVEL_DENSITY_LBFT3, GRAVEL_BAG_FT3 } from '@/lib/materialLimits';
 import { UnitToggle, Choice, Field, SelectField, Headline, Stats, Note, Breakdown, ResultActions, NextSteps, Features, fmt, fmtInt, money } from '@/components/materials/ui';
 
 const DEFS = {
@@ -45,14 +46,14 @@ export default function GravelCalculator() {
   const lenOpts = { factor: M_PER_FT, metric: M, unit: M ? 'm' : 'ft' };
 
   const errors: Record<string, string | null> = {
-    length: shape === 'rectangle' ? rangeError(dims.length, 0.1, 5000, lenOpts) : null,
-    width: shape === 'rectangle' ? rangeError(dims.width, 0.1, 5000, lenOpts) : null,
-    diameter: shape === 'circle' ? rangeError(dims.diameter, 0.1, 1000, lenOpts) : null,
-    area: shape === 'area' ? rangeError(dims.area, 1, 5_000_000, { factor: M2_PER_FT2, metric: M, unit: M ? 'm²' : 'ft²', decimals: 1 }) : null,
-    depth: rangeError(depth, 0.5, 36, { factor: CM_PER_IN, metric: M, unit: M ? 'cm' : 'in', decimals: 1 }),
-    density: rangeError(rho, 60, 180, { factor: KGM3_PER_LBFT3, metric: M, unit: M ? 'kg/m³' : 'lb/ft³', decimals: 0 }),
+    length: shape === 'rectangle' ? rangeError(dims.length, LENGTH_FT.min, LENGTH_FT.max, lenOpts) : null,
+    width: shape === 'rectangle' ? rangeError(dims.width, LENGTH_FT.min, LENGTH_FT.max, lenOpts) : null,
+    diameter: shape === 'circle' ? rangeError(dims.diameter, DIAMETER_FT.min, DIAMETER_FT.max, lenOpts) : null,
+    area: shape === 'area' ? rangeError(dims.area, AREA_FT2.min, AREA_FT2.max, { factor: M2_PER_FT2, metric: M, unit: M ? 'm²' : 'ft²', decimals: 1 }) : null,
+    depth: rangeError(depth, GRAVEL_DEPTH_IN.min, GRAVEL_DEPTH_IN.max, { factor: CM_PER_IN, metric: M, unit: M ? 'cm' : 'in', decimals: 1 }),
+    density: rangeError(rho, GRAVEL_DENSITY_LBFT3.min, GRAVEL_DENSITY_LBFT3.max, { factor: KGM3_PER_LBFT3, metric: M, unit: M ? 'kg/m³' : 'lb/ft³', decimals: 0 }),
     waste: percentError(w),
-    bag: rangeError(bag, 0.25, 2, { factor: L_PER_FT3, metric: M, unit: M ? 'L' : 'ft³', decimals: 2 }),
+    bag: rangeError(bag, GRAVEL_BAG_FT3.min, GRAVEL_BAG_FT3.max, { factor: L_PER_FT3, metric: M, unit: M ? 'L' : 'ft³', decimals: 2 }),
     price: priceError(priceRaw),
   };
   const valid = Object.values(errors).every((e) => !e);

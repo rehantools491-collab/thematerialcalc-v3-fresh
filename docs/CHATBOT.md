@@ -2,7 +2,7 @@
 
 The assistant answers construction-material questions in chat. Google Gemini (free tier) understands
 the question and chooses a calculator; the numbers always come from the site's own calculator
-functions (`src/lib/concreteInputs.ts`, `src/lib/calculations.ts`).
+functions (`src/lib/concreteInputs.ts`, `src/lib/calculations.ts`, `src/lib/materialCalcs.ts`).
 
 **Status:** Vercel Preview only. It is switched off everywhere unless the settings below are set.
 Do not enable it in Production before the compliance review is done.
@@ -10,10 +10,15 @@ Do not enable it in Production before the compliance review is done.
 ## How it works
 
 1. The visitor opens the chat button (its code loads only then) and accepts the testing notice.
-2. The browser sends the conversation (text only) to `POST /api/chat/`.
+2. On opening, the browser asks `GET /api/chat/` for the visitor's real allowance (this counts
+   nothing), then sends the conversation (text only) to `POST /api/chat/`.
 3. The server checks the request, then the visitor's limits in Upstash Redis (hashed IP).
 4. Gemini (`generateContent` with function calling) either asks for a missing value or calls one
-   of 5 tools: `concrete_volume`, `slab_concrete`, `footing_concrete`, `concrete_cost`, `concrete_bags`.
+   of 8 tools: `concrete_volume`, `slab_concrete`, `footing_concrete`, `concrete_cost`, `concrete_bags`,
+   `gravel_estimate`, `dirt_estimate`, `asphalt_estimate`. Each measurement is passed as
+   `{ value, unit }` exactly as the visitor wrote it (ft, in, yd, m, cm, mm); the server converts with
+   exact factors (`src/lib/chat/units.ts`). Values or units the visitor did not write are refused
+   (`src/lib/chat/provenance.ts`).
 5. The server runs the matching `*FromInput` function and sends the result back to Gemini, which
    explains it. The browser shows the server's result card, not numbers written by Gemini.
 
@@ -44,6 +49,11 @@ Files: `src/lib/chat/*` (server), `src/app/api/chat/route.ts` (endpoint),
 - Same-origin `POST` only; 32 KB body limit; 500-character messages; testing notice must be accepted.
 - Redis down → the assistant refuses (fails closed) so Gemini is never used without limits.
 - Gemini 429 (free quota used up) → friendly "busy" message. There is no paid fallback.
+- A message that gets no answer (site cap, Gemini error, Redis error) is given back to the visitor.
+  The site counter is given back only when Google refused the call before doing any work.
+- Error replies carry a `scope`: `visitor_minute`, `visitor_day`, `site`, `gemini_quota` or `service`,
+  plus `resetsAt` (midnight US Pacific). The widget shows the reset time in the visitor's time zone.
+- The site cap is checked before the visitor's message is counted.
 - At most 3 tool rounds per message.
 - Nothing is stored except anonymous counters (`mc:chat:*` keys, expire after 2 days).
-  Logs record only error types, never message text or IPs.
+  Logs record only the kind of refusal or error (`chat_refused`), never message text, IPs or hashes.

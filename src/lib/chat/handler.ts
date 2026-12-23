@@ -1,8 +1,9 @@
 // POST /api/chat/ : checks the request, applies usage limits, talks to Gemini and runs the
-// calculator tools. Nothing is stored except anonymous usage counters in Redis.
+// calculator tools. GET /api/chat/ : this visitor's remaining allowance (counts nothing).
+// Nothing is stored except anonymous usage counters in Redis.
 import { readConfig, missingSettings, type ChatConfig } from './config.ts';
 import { generate, textOf, callsOf, GeminiError, type GeminiContent } from './gemini.ts';
-import { checkVisitor, takeSiteCall, hashVisitor, visitorIp, LimitStoreError, type RedisConfig } from './limits.ts';
+import { checkVisitor, takeSiteCall, refundVisitor, refundSiteCall, peekUsage, resetsAt, hashVisitor, visitorIp, LimitStoreError, type RedisConfig } from './limits.ts';
 import { systemInstruction } from './prompt.ts';
 import { TOOL_DECLARATIONS, runTool, type ResultCard } from './tools.ts';
 
@@ -21,6 +22,9 @@ const MAX_TOOL_ROUNDS = 3;
 type ErrorCode = 'not_found' | 'method' | 'origin' | 'bad_request' | 'too_long' | 'consent' | 'rate_minute' | 'rate_day'
   | 'site_limit' | 'quota' | 'unavailable' | 'not_configured' | 'blocked';
 
+// Who ran out: the visitor, the whole site, Google's Gemini quota, or a service (Redis / Gemini down).
+type Scope = 'visitor_minute' | 'visitor_day' | 'site' | 'gemini_quota' | 'service';
+
 const MESSAGES: Record<ErrorCode, string> = {
   not_found: 'Not found.',
   method: 'Method not allowed.',
@@ -28,13 +32,17 @@ const MESSAGES: Record<ErrorCode, string> = {
   bad_request: 'The message could not be read. Please try again.',
   too_long: 'That message is too long. Please shorten it.',
   consent: 'Please confirm the testing notice before chatting.',
-  rate_minute: 'You are sending messages too quickly. Please wait a minute and try again.',
-  rate_day: 'You have used all your messages for today. The calculators on this site still work without limits.',
-  site_limit: 'The assistant has reached its daily limit. Please use the calculators on this site, or try again tomorrow.',
-  quota: 'The assistant is busy right now (free usage limit reached). Please try again later, or use the calculators on this site.',
-  unavailable: 'The assistant is temporarily unavailable. Please try again later, or use the calculators on this site.',
+  rate_minute: 'You are sending messages too quickly (3 per minute). Please wait a minute and try again. This message was not counted.',
+  rate_day: 'You have used all your messages for today. Your allowance resets at midnight US Pacific time. The calculators on this site still work without limits.',
+  site_limit: 'The assistant has reached its site-wide limit for today. This is not your personal limit, and this message was not counted. It resets at midnight US Pacific time. The calculators on this site still work.',
+  quota: 'Google\'s free usage limit for the assistant has been reached for now. This message was not counted. Please try again later, or use the calculators on this site.',
+  unavailable: 'The assistant is temporarily unavailable. This message was not counted. Please try again later, or use the calculators on this site.',
   not_configured: 'The assistant is not set up yet.',
   blocked: 'Sorry, I can\'t help with that. I can help you calculate construction materials.',
+};
+
+const SCOPE: Partial<Record<ErrorCode, Scope>> = {
+  rate_minute: 'visitor_minute', rate_day: 'visitor_day', site_limit: 'site', quota: 'gemini_quota', unavailable: 'service', not_configured: 'service',
 };
 
 const STATUS: Record<ErrorCode, number> = {
@@ -50,13 +58,20 @@ function json(body: unknown, status = 200): Response {
 }
 
 function error(code: ErrorCode, extra: Record<string, unknown> = {}): Response {
-  return json({ error: code, message: MESSAGES[code], ...extra }, STATUS[code]);
+  const scope = SCOPE[code];
+  return json({ error: code, message: MESSAGES[code], ...(scope ? { scope } : {}), ...extra }, STATUS[code]);
+}
+
+/** One log line per refused or failed message: the reason only, never an IP, hash or message text. */
+function logRefusal(kind: string, detail: Record<string, unknown> = {}): void {
+  console.warn(JSON.stringify({ event: 'chat_refused', kind, ...detail }));
 }
 
 /** Same-origin only: the Origin header must match the host the request was sent to. */
 function sameOrigin(req: Request): boolean {
   const origin = req.headers.get('origin');
-  if (!origin) return false;
+  if (!origin) return req.method === 'GET' && req.headers.get('sec-fetch-site') === 'same-origin'; // browsers omit Origin on same-origin GET
+
   try {
     const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? new URL(req.url).host;
     return new URL(origin).host === host;
@@ -91,13 +106,27 @@ function parseBody(raw: string, cfg: ChatConfig): ParsedBody | ErrorCode {
   return { messages: out, page };
 }
 
+/** GET: this visitor's allowance and whether the site cap is reached. Counts nothing. */
+async function status(req: Request, cfg: ChatConfig, deps: ChatDeps): Promise<Response> {
+  const now = (deps.now ?? (() => new Date()))();
+  const redis: RedisConfig = { url: cfg.redisUrl, token: cfg.redisToken, fetchImpl: deps.fetchImpl };
+  try {
+    const u = await peekUsage(redis, hashVisitor(visitorIp(req.headers), cfg.ipHashSalt), { perDay: cfg.perDay, siteCap: cfg.siteDailyCap }, now);
+    return json({ remaining: u.remaining, limit: u.limit, perMinute: cfg.perMinute, siteAvailable: u.siteAvailable, resetsAt: u.resetsAt });
+  } catch (e) {
+    if (e instanceof LimitStoreError) { logRefusal('redis', { during: 'status' }); return error('unavailable'); }
+    throw e;
+  }
+}
+
 export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Response> {
   const cfg = readConfig(deps.env ?? process.env);
   if (!cfg.enabled) return error('not_found');
-  if (req.method !== 'POST') return error('method');
+  if (req.method !== 'POST' && req.method !== 'GET') return error('method');
   if (!sameOrigin(req)) return error('origin');
-  if (!(req.headers.get('content-type') ?? '').includes('application/json')) return error('bad_request');
   if (missingSettings(cfg).length > 0) return error('not_configured');
+  if (req.method === 'GET') return status(req, cfg, deps);
+  if (!(req.headers.get('content-type') ?? '').includes('application/json')) return error('bad_request');
 
   const raw = await req.text();
   if (raw.length > MAX_BODY_BYTES) return error('too_long');
@@ -107,16 +136,30 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
   const now = (deps.now ?? (() => new Date()))();
   const redis: RedisConfig = { url: cfg.redisUrl, token: cfg.redisToken, fetchImpl: deps.fetchImpl };
   const visitor = hashVisitor(visitorIp(req.headers), cfg.ipHashSalt);
+  const resets = resetsAt(now);
+  const usage = (remaining: number) => ({ remaining, limit: cfg.perDay, resetsAt: resets });
 
   let remaining: number;
   try {
-    const check = await checkVisitor(redis, visitor, { perMinute: cfg.perMinute, perDay: cfg.perDay }, now);
-    if (!check.ok) return error(check.reason === 'minute' ? 'rate_minute' : 'rate_day', { remaining: check.remaining, limit: cfg.perDay });
+    const check = await checkVisitor(redis, visitor, { perMinute: cfg.perMinute, perDay: cfg.perDay, siteCap: cfg.siteDailyCap }, now);
+    if (!check.ok) {
+      const code = check.reason === 'minute' ? 'rate_minute' : check.reason === 'site' ? 'site_limit' : 'rate_day';
+      logRefusal(code);
+      return error(code, usage(check.remaining));
+    }
     remaining = check.remaining;
   } catch (e) {
-    if (e instanceof LimitStoreError) return error('unavailable');
+    if (e instanceof LimitStoreError) { logRefusal('redis', { during: 'check' }); return error('unavailable'); }
     throw e;
   }
+
+  // From here the message is counted. If no answer reaches the visitor, the count is given back.
+  const refuse = async (code: ErrorCode, kind: string, detail: Record<string, unknown> = {}): Promise<Response> => {
+    let refunded = true;
+    try { await refundVisitor(redis, visitor, now); } catch { refunded = false; }
+    logRefusal(kind, { ...detail, refunded });
+    return error(code, usage(refunded ? remaining + 1 : remaining));
+  };
 
   // What the visitor actually said: calculator values must come from here (no guessing)
   const userTexts = parsed.messages.filter((m) => m.role === 'user').map((m) => m.text);
@@ -129,12 +172,21 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
 
   try {
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      if (!(await takeSiteCall(redis, cfg.siteDailyCap, now))) return error('site_limit', { remaining, limit: cfg.perDay });
-      const res = await generate({
-        apiKey: cfg.geminiApiKey, model: cfg.model, systemInstruction: systemInstruction(parsed.page),
-        contents, tools: TOOL_DECLARATIONS, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature,
-        timeoutMs: cfg.geminiTimeoutMs, fetchImpl: deps.fetchImpl,
-      });
+      if (!(await takeSiteCall(redis, cfg.siteDailyCap, now))) return await refuse('site_limit', 'site_limit', { round });
+      let res;
+      try {
+        res = await generate({
+          apiKey: cfg.geminiApiKey, model: cfg.model, systemInstruction: systemInstruction(parsed.page),
+          contents, tools: TOOL_DECLARATIONS, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature,
+          timeoutMs: cfg.geminiTimeoutMs, fetchImpl: deps.fetchImpl,
+        });
+      } catch (e) {
+        // Google refused before doing any work: the call is not counted against the site cap.
+        if (e instanceof GeminiError && ['quota', 'auth', 'model', 'bad_request'].includes(e.kind)) {
+          try { await refundSiteCall(redis, now); } catch { /* counter stays one high; fails safe */ }
+        }
+        throw e;
+      }
       const calls = callsOf(res.content);
       if (calls.length === 0 || round === MAX_TOOL_ROUNDS) {
         reply = textOf(res.content);
@@ -149,15 +201,13 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
       contents.push({ role: 'user', parts: responses });
     }
   } catch (e) {
-    if (e instanceof LimitStoreError) return error('unavailable', { remaining, limit: cfg.perDay });
+    if (e instanceof LimitStoreError) return refuse('unavailable', 'redis', { during: 'gemini' });
     if (e instanceof GeminiError) {
-      if (e.kind === 'quota') return error('quota', { remaining, limit: cfg.perDay });
-      if (e.kind === 'blocked') return json({ reply: MESSAGES.blocked, results: [], remaining, limit: cfg.perDay });
-      console.error(JSON.stringify({ event: 'chat_gemini_error', kind: e.kind, status: e.status ?? null }));
-      return error('unavailable', { remaining, limit: cfg.perDay });
+      if (e.kind === 'quota') return refuse('quota', 'gemini_quota', { status: e.status ?? null });
+      if (e.kind === 'blocked') return json({ reply: MESSAGES.blocked, results: [], ...usage(remaining) });
+      return refuse('unavailable', 'gemini_error', { geminiKind: e.kind, status: e.status ?? null });
     }
-    console.error(JSON.stringify({ event: 'chat_error' }));
-    return error('unavailable', { remaining, limit: cfg.perDay });
+    return refuse('unavailable', 'internal');
   }
 
   if (!reply) {
@@ -165,5 +215,5 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
       ? 'Here is the result from the calculator. The numbers below come straight from the MaterialCalc calculator.'
       : 'Sorry, I could not answer that. Could you rephrase your question?';
   }
-  return json({ reply, results, remaining, limit: cfg.perDay });
+  return json({ reply, results, ...usage(remaining) });
 }

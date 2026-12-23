@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { calcDirt, areaFt2 as shapeArea, DIRT_MATERIALS, type DirtMaterial, type Shape, M_PER_FT, CM_PER_IN, M2_PER_FT2, KGM3_PER_LBFT3, M3_PER_YD3, TONNE_PER_TON } from '@/lib/materialCalcs';
 import { useUnitFields, rangeError, percentError, priceError } from '@/components/materials/useUnitFields';
+import { LENGTH_FT, DIAMETER_FT, AREA_FT2, DIRT_DEPTH_IN, DIRT_DEPTH_FT, DIRT_DENSITY_LBFT3, DIRT_TRUCK_YD3 } from '@/lib/materialLimits';
 import { UnitToggle, Choice, Field, SelectField, Headline, Stats, Note, Breakdown, ResultActions, NextSteps, Features, fmt, fmtInt, money } from '@/components/materials/ui';
 
 const DEFS = {
@@ -56,17 +57,17 @@ export default function DirtCalculator() {
   const lenOpts = { factor: M_PER_FT, metric: M, unit: M ? 'm' : 'ft' };
 
   const errors: Record<string, string | null> = {
-    length: shape === 'rectangle' ? rangeError(dims.length, 0.1, 5000, lenOpts) : null,
-    width: shape === 'rectangle' ? rangeError(dims.width, 0.1, 5000, lenOpts) : null,
-    diameter: shape === 'circle' ? rangeError(dims.diameter, 0.1, 1000, lenOpts) : null,
-    area: shape === 'area' ? rangeError(dims.area, 1, 5_000_000, { factor: M2_PER_FT2, metric: M, unit: M ? 'm²' : 'ft²', decimals: 1 }) : null,
+    length: shape === 'rectangle' ? rangeError(dims.length, LENGTH_FT.min, LENGTH_FT.max, lenOpts) : null,
+    width: shape === 'rectangle' ? rangeError(dims.width, LENGTH_FT.min, LENGTH_FT.max, lenOpts) : null,
+    diameter: shape === 'circle' ? rangeError(dims.diameter, DIAMETER_FT.min, DIAMETER_FT.max, lenOpts) : null,
+    area: shape === 'area' ? rangeError(dims.area, AREA_FT2.min, AREA_FT2.max, { factor: M2_PER_FT2, metric: M, unit: M ? 'm²' : 'ft²', decimals: 1 }) : null,
     depth: depthUnit === 'small'
-      ? rangeError(depthFt * 12, 0.5, 600, { factor: CM_PER_IN, metric: M, unit: M ? 'cm' : 'in', decimals: 1 })
-      : rangeError(depthFt, 0.5 / 12, 50, { factor: M_PER_FT, metric: M, unit: M ? 'm' : 'ft', decimals: 2 }),
-    density: rangeError(rho, 40, 150, { factor: KGM3_PER_LBFT3, metric: M, unit: M ? 'kg/m³' : 'lb/ft³', decimals: 0 }),
+      ? rangeError(depthFt * 12, DIRT_DEPTH_IN.min, DIRT_DEPTH_IN.max, { factor: CM_PER_IN, metric: M, unit: M ? 'cm' : 'in', decimals: 1 })
+      : rangeError(depthFt, DIRT_DEPTH_FT.min, DIRT_DEPTH_FT.max, { factor: M_PER_FT, metric: M, unit: M ? 'm' : 'ft', decimals: 2 }),
+    density: rangeError(rho, DIRT_DENSITY_LBFT3.min, DIRT_DENSITY_LBFT3.max, { factor: KGM3_PER_LBFT3, metric: M, unit: M ? 'kg/m³' : 'lb/ft³', decimals: 0 }),
     compaction: percentError(comp),
     waste: percentError(w),
-    truck: rangeError(truck, 1, 40, { factor: M3_PER_YD3, metric: M, unit: M ? 'm³' : 'yd³', decimals: 2 }),
+    truck: rangeError(truck, DIRT_TRUCK_YD3.min, DIRT_TRUCK_YD3.max, { factor: M3_PER_YD3, metric: M, unit: M ? 'm³' : 'yd³', decimals: 2 }),
     price: priceError(priceRaw),
   };
   const valid = Object.values(errors).every((e) => !e);

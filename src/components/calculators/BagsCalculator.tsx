@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { calcBagsFromDimensions, calcBags, calcRectVolumeCuFt, formatNumber, formatCurrency, type BagsResult } from '@/lib/calculations';
+import { formatCurrency, formatNumber, type BagsResult } from '@/lib/calculations';
+import { bagsFromInput, type InputError } from '@/lib/concreteInputs';
 import { WASTE_OPTIONS, BAG_PRESETS } from '@/lib/constants';
 import Link from 'next/link';
 import BrandIcon from '@/components/ui/BrandIcon';
@@ -20,6 +21,7 @@ export default function BagsCalculator() {
   const [p80, setP80] = useState('6.50');
   const [result, setResult] = useState<BagsResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const [priceError, setPriceError] = useState<InputError | null>(null);
 
   const applyPreset = (p: typeof BAG_PRESETS[number]) => {
     setPreset(p.label);
@@ -29,23 +31,22 @@ export default function BagsCalculator() {
     setDepth(String(p.depth));
   };
 
-  const prices = { 40: parseFloat(p40) || null, 50: parseFloat(p50) || null, 60: parseFloat(p60) || null, 80: parseFloat(p80) || null };
-
   const calculate = useCallback(() => {
-    if (mode === 'dimensions') {
-      const l = parseFloat(length); const w = parseFloat(width); const d = parseFloat(depth);
-      if (!l || !w || !d || l <= 0 || w <= 0 || d <= 0) return;
-      setResult(calcBagsFromDimensions(l, w, d, waste, prices));
-    } else {
-      const v = parseFloat(volume);
-      if (!v || v <= 0) return;
-      setResult(calcBags(v, waste, prices));
+    // Shared with the chatbot: checks the inputs and prices, then calculates.
+    // An empty price means "no price"; $0 is a real price.
+    const out = bagsFromInput({ mode, length, width, depth, volume, waste, prices: { 40: p40, 50: p50, 60: p60, 80: p80 } });
+    if (!out.ok) {
+      // Invalid dimensions show nothing, as before; a negative price shows a message
+      if (out.error.kind === 'money') { setPriceError(out.error); setResult(null); }
+      return;
     }
+    setPriceError(null);
+    setResult(out.result);
   }, [mode, length, width, depth, volume, waste, p40, p50, p60, p80]);
 
   const reset = () => {
     setLength(''); setWidth(''); setDepth('4'); setVolume('');
-    setWaste(0.10); setPreset(null); setResult(null); setCopied(false);
+    setWaste(0.10); setPreset(null); setResult(null); setCopied(false); setPriceError(null);
   };
 
   const copyResults = () => {
@@ -121,11 +122,12 @@ export default function BagsCalculator() {
               <label className="text-xs text-gray-400">{lb} lb bag</label>
               <div className="relative mt-1">
                 <span className="absolute left-3 top-0 h-10 flex items-center text-xs text-gray-400">$</span>
-                <input type="number" min="0" step="0.01" value={val} onChange={(e) => set(e.target.value)} className="w-full h-10 border border-gray-100 rounded-md pl-6 pr-2 text-sm text-gray-600 focus:border-orange focus:ring-2 focus:ring-orange/10 focus:outline-none" />
+                <input id={`b-price${lb}`} type="number" min="0" step="0.01" value={val} onChange={(e) => set(e.target.value)} aria-invalid={priceError?.field === `price${lb}` ? true : undefined} aria-describedby={priceError?.field === `price${lb}` ? 'b-price-err' : undefined} className={`w-full h-10 border ${priceError?.field === `price${lb}` ? 'border-error' : 'border-gray-100'} rounded-md pl-6 pr-2 text-sm text-gray-600 focus:border-orange focus:ring-2 focus:ring-orange/10 focus:outline-none`} />
               </div>
             </div>
           ))}
         </div>
+        {priceError && <p id="b-price-err" className="text-[12px] text-error mt-2" role="alert">{priceError.message}</p>}
       </details>
 
       {/* Waste */}

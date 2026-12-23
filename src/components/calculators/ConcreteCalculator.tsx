@@ -1,15 +1,12 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
-import { calcConcrete, formatNumber, type ConcreteResult } from '@/lib/calculations';
+import { formatNumber, M_PER_FT, CM_PER_IN, type ConcreteResult } from '@/lib/calculations';
+import { concreteFromInput, type UnitSystem } from '@/lib/concreteInputs';
 import { WASTE_OPTIONS } from '@/lib/constants';
 
-type Unit = 'imperial' | 'metric';
+type Unit = UnitSystem;
 type Field = 'length' | 'width' | 'depth';
-
-// Unit conversions (exact definitions)
-const M_PER_FT = 0.3048;
-const CM_PER_IN = 2.54;
 // Factor from imperial to metric for each field: ft -> m, in -> cm
 const TO_METRIC: Record<Field, number> = { length: M_PER_FT, width: M_PER_FT, depth: CM_PER_IN };
 const METRIC_DECIMALS: Record<Field, number> = { length: 2, width: 2, depth: 1 };
@@ -58,16 +55,11 @@ export default function ConcreteCalculator() {
   };
 
   const calculate = useCallback(() => {
-    const l = parseFloat(length);
-    const w = parseFloat(width);
-    const d = parseFloat(depth);
-    if (!l || !w || !d || l <= 0 || w <= 0 || d <= 0) return;
-    // The calculation works in feet and inches; convert metric input first
-    const lFt = isMetric ? l / M_PER_FT : l;
-    const wFt = isMetric ? w / M_PER_FT : w;
-    const dIn = isMetric ? d / CM_PER_IN : d;
-    setResult({ volume: calcConcrete(lFt, wFt, dIn, waste), waste });
-  }, [length, width, depth, waste, isMetric]);
+    // Shared with the chatbot: checks the inputs, converts metric to ft and in, then calculates
+    const out = concreteFromInput({ length, width, depth, unit, waste });
+    if (!out.ok) return;
+    setResult({ volume: out.result, waste });
+  }, [length, width, depth, waste, unit]);
 
   const reset = () => {
     const defaultDepth = isMetric ? '10' : '4';

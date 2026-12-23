@@ -4,11 +4,9 @@
 // worked from the formulas the pages state, not from this code. Results are rounded to 2 decimals,
 // as calculations.ts does.
 //
-// These tests record how the calculators behave today. They do not change any formula.
-// Known bugs are written as two tests:
-//   - "current behaviour" passes and pins today's result, so any change is noticed;
-//   - a { todo } test holds the correct value. It is reported as "todo", not as a failure,
-//     until an approved fix makes it pass.
+// Bugs BUG-01 to BUG-04 from the Phase 1 report were fixed in Phase 1.5. Their tests now hold
+// the correct values. Input checks (counts, prices, metric conversion) are tested in
+// concreteInputs.test.ts.
 //
 // Run with: npm test
 import { test, describe } from 'node:test';
@@ -16,7 +14,7 @@ import assert from 'node:assert/strict';
 import {
   calcRectVolumeCuFt, calcCylindricalVolumeCuFt, cuFtToCuYd, cuFtToCuM, applyWaste,
   calcConcrete, calcSlab, calcCost, calcFootingRect, calcFootingCylindrical,
-  calcBags, calcBagsFromDimensions, formatNumber, formatCurrency,
+  calcBags, calcBagsFromDimensions, formatNumber, formatCurrency, bagsFor,
 } from '../src/lib/calculations.ts';
 
 // Unit conversions the Concrete and Slab pages apply to metric input before calling the library
@@ -144,35 +142,36 @@ describe('Concrete slab calculator - calcSlab', () => {
     assert.equal(r.bags80, 47917);
   });
 
-  // The slab page shows volume from its own full-precision sum (SlabCalculator.tsx, `totals`),
-  // but its bag counts come from calcSlab, which multiplies per-slab values already rounded
-  // to 0.01 cu ft. The two can disagree by a bag, in either direction. See BUG-01.
-  test('BUG-01 current behaviour: 4 ft x 4 ft x 3.5 in, 5 slabs, 10% gives 57 x 60 lb bags', () => {
-    assert.equal(calcSlab(4, 4, 3.5, 5, 0.10).bags60, 57);
-  });
-  test('BUG-01 correct value: 58 x 60 lb bags (25.67 cu ft / 0.45)', { todo: 'BUG-01: bags from rounded per-slab volume' }, () => {
+  // BUG-01 (fixed): bag counts now come from the full-precision volume of all slabs, the same
+  // volume the page shows. Before the fix these cases gave 57 and 327.
+  test('BUG-01 fixed: 4 ft x 4 ft x 3.5 in, 5 slabs, 10% needs 58 x 60 lb bags (25.67 cu ft / 0.45)', () => {
     assert.equal(calcSlab(4, 4, 3.5, 5, 0.10).bags60, 58);
   });
-  test('BUG-01 current behaviour: 4 ft x 4 ft x 4 in, 25 slabs, 10% gives 327 x 60 lb bags', () => {
-    assert.equal(calcSlab(4, 4, 4, 25, 0.10).bags60, 327);
-  });
-  test('BUG-01 correct value: 326 x 60 lb bags (146.67 cu ft / 0.45)', { todo: 'BUG-01: bags from rounded per-slab volume' }, () => {
+  test('BUG-01 fixed: 4 ft x 4 ft x 4 in, 25 slabs, 10% needs 326 x 60 lb bags (146.67 cu ft / 0.45)', () => {
     assert.equal(calcSlab(4, 4, 4, 25, 0.10).bags60, 326);
   });
-
-  // totalCubicYards and totalWithWaste are not shown on the slab page (the page uses its own sum),
-  // but a chatbot calling calcSlab would read them. See PARITY-01.
-  test('PARITY-01: calcSlab total with waste is 4.08 yd3 while the page shows 4.07 yd3', () => {
-    const r = calcSlab(10, 10, 4, 3, 0.10);
-    assert.equal(r.totalWithWaste, 4.08);
-    const pageTotalYd = (10 * 10 * (4 / 12) * 1.10 * 3) / 27; // SlabCalculator.tsx display formula
-    assert.equal(formatNumber(pageTotalYd), '4.07');
+  test('BUG-01 fixed: 4 ft x 4 ft x 5 in, 3 slabs, 5% needs exactly 35 x 80 lb bags (21 cu ft / 0.60)', () => {
+    assert.equal(calcSlab(4, 4, 5, 3, 0.05).bags80, 35);
   });
 
-  test('BUG-03 current behaviour: a negative slab count gives negative totals and bags', () => {
-    const r = calcSlab(10, 10, 4, -2, 0.10);
-    assert.equal(r.totalWithWaste, -2.72);
-    assert.equal(r.bags80, -122);
+  // PARITY-01 (fixed): the totals the page shows are calculated by calcSlab itself.
+  test('PARITY-01 fixed: calcSlab total with waste is 4.07 yd3, the value the page shows', () => {
+    const r = calcSlab(10, 10, 4, 3, 0.10);
+    assert.equal(r.totalWithWaste, 4.07);
+    assert.equal(formatNumber(r.totals.cubicYards), '4.07');
+    assert.equal(r.totalCubicYards, 3.7); // 100 cu ft / 27, no waste
+  });
+  test('slab totals: full-precision volume, m3 (exact factor) and area for all slabs', () => {
+    const r = calcSlab(10, 10, 4, 3, 0.10);
+    assert.ok(Math.abs(r.totals.cubicFeet - 110) < 1e-9);
+    assert.ok(Math.abs(r.totals.cubicMeters - 110 * 0.028316846592) < 1e-9);
+    assert.equal(r.totals.areaSqFt, 300);
+    assert.ok(Math.abs(r.totals.areaSqM - 300 * 0.09290304) < 1e-9);
+  });
+  test('slab totals use the same expression the page used before (identical display)', () => {
+    for (const [l, w, t, n, wf] of [[10, 10, 4, 3, 0.1], [12.3, 7.7, 5, 7, 0.15], [ft(6), ft(4), inch(12), 2, 0.1]]) {
+      assert.equal(calcSlab(l, w, t, n, wf).totals.cubicFeet, l * w * (t / 12) * (1 + wf) * n);
+    }
   });
 });
 
@@ -215,11 +214,6 @@ describe('Concrete footing calculator - calcFootingRect / calcFootingCylindrical
   test('zero count gives zero total (the page turns 0 into 1 before calling)', () => {
     assert.equal(calcFootingRect(10, 24, 12, 0, 0.1).totalVolume.cuFt, 0);
   });
-  test('BUG-03 current behaviour: a negative footing count gives negative totals and bags', () => {
-    const r = calcFootingRect(10, 24, 12, -3, 0.10);
-    assert.equal(r.totalVolume.cuFt, -60);
-    assert.equal(r.bags80, -110);
-  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -253,9 +247,6 @@ describe('Concrete cost calculator - calcCost', () => {
   });
   test('zero price gives delivery and labor only', () => {
     assert.equal(calcCost(10, 10, 4, 0.10, 0, 75, 2).totalCost, 275);
-  });
-  test('BUG-04 current behaviour: a negative price is accepted and lowers the total', () => {
-    assert.equal(calcCost(10, 10, 4, 0.10, -150, 0, 0).totalCost, -204);
   });
 });
 
@@ -295,21 +286,30 @@ describe('Concrete bags calculator - calcBags / calcBagsFromDimensions', () => {
     assert.deepEqual(calcBags(0, 0.1, NO_PRICES).bags.map((b) => b.bagsNeeded), [0, 0, 0, 0]);
   });
 
-  // Floating-point division: 3.3 / 0.3 = 11.000000000000002 in JavaScript, so Math.ceil adds a bag
-  // when the volume is an exact multiple of a bag yield. See BUG-02.
-  test('BUG-02 current behaviour: 3 cu ft + 10% (3.3 cu ft) gives 12 x 40 lb bags', () => {
-    assert.equal(calcBags(3, 0.10, NO_PRICES).bags[0].bagsNeeded, 12);
+  // BUG-02 (fixed): 3.3 / 0.3 = 11.000000000000002 in JavaScript used to round up to 12.
+  // bagsFor() rounds the ratio to 9 decimals first. Before the fix these cases gave 12 and 8.
+  test('BUG-02 fixed: 3 cu ft + 10% (3.3 cu ft) needs 11 x 40 lb bags', () => {
+    assert.deepEqual(calcBags(3, 0.10, NO_PRICES).bags.map((b) => b.bagsNeeded), [11, 9, 8, 6]);
   });
-  test('BUG-02 correct value: 11 x 40 lb bags (3.3 / 0.30 = 11 exactly)', { todo: 'BUG-02: floating-point overcount' }, () => {
-    assert.equal(calcBags(3, 0.10, NO_PRICES).bags[0].bagsNeeded, 11);
+  test('BUG-02 fixed: 4.2 cu ft, 0% needs 7 x 80 lb bags', () => {
+    assert.deepEqual(calcBags(4.2, 0, NO_PRICES).bags.map((b) => b.bagsNeeded), [14, 12, 10, 7]);
   });
-  test('BUG-02 current behaviour: 4.2 cu ft, 0% gives 8 x 80 lb bags', () => {
-    assert.equal(calcBags(4.2, 0, NO_PRICES).bags[3].bagsNeeded, 8);
+  test('BUG-02 fixed: exact multiples from 1 to 500 bags never add a bag', () => {
+    for (const y of [0.30, 0.375, 0.45, 0.60]) {
+      for (let n = 1; n <= 500; n++) assert.equal(bagsFor(n * y, y), n, `${n} x ${y}`);
+    }
   });
-  test('BUG-02 correct value: 7 x 80 lb bags (4.2 / 0.60 = 7 exactly)', { todo: 'BUG-02: floating-point overcount' }, () => {
-    assert.equal(calcBags(4.2, 0, NO_PRICES).bags[3].bagsNeeded, 7);
+  test('BUG-02 fixed: just above an exact multiple still rounds up', () => {
+    assert.equal(bagsFor(3.3001, 0.30), 12);
+    assert.equal(bagsFor(0.0001, 0.60), 1);
   });
-  test('BUG-04 current behaviour: a negative bag price can be picked as best value', () => {
-    assert.equal(calcBags(10, 0.1, { 40: -1, 50: 5, 60: 5.5, 80: 6.5 }).bestValueIndex, 0);
+  test('BUG-02 fixed in footings too: 1 ft x 12 in x 24 in, 5% (2.1 cu ft) needs exactly 7 x 40 lb bags', () => {
+    // 2.1 / 0.3 = 7.000000000000001 in JavaScript; before the fix this gave 8
+    assert.equal(calcFootingRect(1, 12, 24, 1, 0.05).bags40, 7);
+  });
+  test('a $0 bag price is a real price and wins best value', () => {
+    const r = calcBags(10, 0.1, { 40: 0, 50: 5, 60: 5.5, 80: 6.5 });
+    assert.equal(r.bags[0].estimatedCost, 0);
+    assert.equal(r.bestValueIndex, 0);
   });
 });

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { calcFootingRect, calcFootingCylindrical, formatNumber, type FootingResult } from '@/lib/calculations';
+import { formatNumber, type FootingResult } from '@/lib/calculations';
+import { footingFromInput } from '@/lib/concreteInputs';
 import { WASTE_OPTIONS, FOOTING_PRESETS } from '@/lib/constants';
 import Link from 'next/link';
 import BrandIcon from '@/components/ui/BrandIcon';
@@ -17,6 +18,7 @@ export default function FootingCalculator() {
   const [preset, setPreset] = useState<string | null>(null);
   const [result, setResult] = useState<FootingResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const [countError, setCountError] = useState<string | null>(null);
 
   const applyPreset = (p: typeof FOOTING_PRESETS[number]) => {
     setPreset(p.label);
@@ -32,24 +34,20 @@ export default function FootingCalculator() {
   };
 
   const calculate = useCallback(() => {
-    const c = parseInt(count) || 1;
-    if (shape === 'rectangular') {
-      const l = parseFloat(length);
-      const w = parseFloat(widthIn);
-      const d = parseFloat(depthIn);
-      if (!l || !w || !d || l <= 0 || w <= 0 || d <= 0) return;
-      setResult(calcFootingRect(l, w, d, c, waste));
-    } else {
-      const dia = parseFloat(diameter);
-      const d = parseFloat(depthIn);
-      if (!dia || !d || dia <= 0 || d <= 0) return;
-      setResult(calcFootingCylindrical(dia, d, c, waste));
+    // Shared with the chatbot: checks the inputs, then calculates
+    const out = footingFromInput({ shape, length, width: widthIn, diameter, depth: depthIn, count, waste });
+    if (!out.ok) {
+      // Invalid dimensions show nothing, as before; an invalid footing count shows a message
+      if (out.error.kind === 'count') { setCountError(out.error.message); setResult(null); }
+      return;
     }
+    setCountError(null);
+    setResult(out.result);
   }, [shape, length, widthIn, diameter, depthIn, count, waste]);
 
   const reset = () => {
     setShape('rectangular'); setLength(''); setWidthIn('24'); setDiameter('12');
-    setDepthIn('12'); setCount('1'); setWaste(0.10); setPreset(null); setResult(null); setCopied(false);
+    setDepthIn('12'); setCount('1'); setWaste(0.10); setPreset(null); setResult(null); setCopied(false); setCountError(null);
   };
 
   const copyResults = () => {
@@ -117,9 +115,10 @@ export default function FootingCalculator() {
         <div>
           <label htmlFor="f-count" className="input-label">Number of footings</label>
           <div className="relative">
-            <input id="f-count" type="number" min="1" step="1" value={count} onChange={(e) => setCount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && calculate()} className="input-field pr-12" />
+            <input id="f-count" type="number" min="1" step="1" value={count} onChange={(e) => setCount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && calculate()} className={`input-field pr-12 ${countError ? 'border-error' : ''}`} aria-invalid={countError ? true : undefined} aria-describedby={countError ? 'f-count-err' : undefined} />
             <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">#</span>
           </div>
+          {countError && <p id="f-count-err" className="text-[12px] text-error mt-1" role="alert">{countError}</p>}
         </div>
       </div>
 

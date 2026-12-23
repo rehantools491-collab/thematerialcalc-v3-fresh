@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { calcCost, formatCurrency, formatNumber, type CostResult } from '@/lib/calculations';
+import { formatCurrency, formatNumber, type CostResult } from '@/lib/calculations';
+import { costFromInput, type InputError } from '@/lib/concreteInputs';
 import { WASTE_OPTIONS, PRICE_PRESETS } from '@/lib/constants';
 import Link from 'next/link';
 import BrandIcon from '@/components/ui/BrandIcon';
@@ -18,22 +19,24 @@ export default function CostCalculator() {
   const [pricePreset, setPricePreset] = useState<number | null>(150);
   const [result, setResult] = useState<CostResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const [moneyError, setMoneyError] = useState<InputError | null>(null);
 
   const calculate = useCallback(() => {
-    const l = parseFloat(length);
-    const w = parseFloat(width);
-    const d = parseFloat(depth);
-    const p = parseFloat(price) || 0;
-    const del = parseFloat(delivery) || 0;
-    const lab = laborOn ? (parseFloat(labor) || 0) : 0;
-    if (!l || !w || !d || l <= 0 || w <= 0 || d <= 0) return;
-    setResult(calcCost(l, w, d, waste, p, del, lab));
+    // Shared with the chatbot: checks the inputs, then calculates
+    const out = costFromInput({ length, width, depth, waste, pricePerYard: price, delivery, laborPerSqFt: labor, laborOn });
+    if (!out.ok) {
+      // Invalid dimensions show nothing, as before; a negative amount shows a message
+      if (out.error.kind === 'money') { setMoneyError(out.error); setResult(null); }
+      return;
+    }
+    setMoneyError(null);
+    setResult(out.result);
   }, [length, width, depth, waste, price, delivery, labor, laborOn]);
 
   const reset = () => {
     setLength(''); setWidth(''); setDepth('4'); setPrice('150');
     setDelivery('0'); setLabor('0'); setLaborOn(false);
-    setWaste(0.10); setPricePreset(150); setResult(null); setCopied(false);
+    setWaste(0.10); setPricePreset(150); setResult(null); setCopied(false); setMoneyError(null);
   };
 
   const copyResults = () => {
@@ -94,10 +97,11 @@ export default function CostCalculator() {
         {pricePreset === null && (
           <div className="relative">
             <span className="absolute left-4 top-0 h-12 flex items-center text-sm text-gray-400">$</span>
-            <input type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} className="input-field pl-8 pr-16" placeholder="Enter price" />
+            <input id="co-price" type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} className={`input-field pl-8 pr-16 ${moneyError?.field === 'price' ? 'border-error' : ''}`} placeholder="Enter price" aria-invalid={moneyError?.field === 'price' ? true : undefined} aria-describedby={moneyError?.field === 'price' ? 'co-price-err' : undefined} />
             <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">/ yd³</span>
           </div>
         )}
+        {moneyError?.field === 'price' && <p id="co-price-err" className="text-[12px] text-error mt-1" role="alert">{moneyError.message}</p>}
       </div>
 
       {/* Delivery & Labor */}
@@ -106,8 +110,9 @@ export default function CostCalculator() {
           <label htmlFor="co-delivery" className="input-label">Delivery fee</label>
           <div className="relative">
             <span className="absolute left-4 top-0 h-12 flex items-center text-sm text-gray-400">$</span>
-            <input id="co-delivery" type="number" min="0" step="any" value={delivery} onChange={(e) => setDelivery(e.target.value)} className="input-field pl-8" />
+            <input id="co-delivery" type="number" min="0" step="any" value={delivery} onChange={(e) => setDelivery(e.target.value)} className={`input-field pl-8 ${moneyError?.field === 'delivery' ? 'border-error' : ''}`} aria-invalid={moneyError?.field === 'delivery' ? true : undefined} aria-describedby={moneyError?.field === 'delivery' ? 'co-delivery-err' : undefined} />
           </div>
+          {moneyError?.field === 'delivery' && <p id="co-delivery-err" className="text-[12px] text-error mt-1" role="alert">{moneyError.message}</p>}
         </div>
         <div>
           <div className="flex items-center justify-between mb-1.5">
@@ -127,10 +132,11 @@ export default function CostCalculator() {
             <input
               id="co-labor" type="number" min="0" step="any" value={labor}
               onChange={(e) => setLabor(e.target.value)} disabled={!laborOn}
-              className={`input-field pl-8 pr-16 ${!laborOn ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`input-field pl-8 pr-16 ${!laborOn ? 'opacity-50 cursor-not-allowed' : ''} ${moneyError?.field === 'labor' ? 'border-error' : ''}`} aria-invalid={moneyError?.field === 'labor' ? true : undefined} aria-describedby={moneyError?.field === 'labor' ? 'co-labor-err' : undefined}
             />
             <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">/ ft²</span>
           </div>
+          {moneyError?.field === 'labor' && <p id="co-labor-err" className="text-[12px] text-error mt-1" role="alert">{moneyError.message}</p>}
         </div>
       </div>
 

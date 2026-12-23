@@ -1,18 +1,13 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
-import { calcSlab, formatNumber, type SlabResult } from '@/lib/calculations';
+import { formatNumber, M_PER_FT, CM_PER_IN, type SlabResult } from '@/lib/calculations';
+import { slabFromInput, type UnitSystem } from '@/lib/concreteInputs';
 import { WASTE_OPTIONS, SLAB_PRESETS } from '@/lib/constants';
 import Link from 'next/link';
 import BrandIcon from '@/components/ui/BrandIcon';
 
-type Unit = 'imperial' | 'metric';
-
-// Unit conversions (exact definitions)
-const M_PER_FT = 0.3048;
-const CM_PER_IN = 2.54;
-const SQM_PER_SQFT = 0.09290304;
-const CUM_PER_CUFT = 0.028316846592;
+type Unit = UnitSystem;
 
 // Round for display in an input, without trailing zeros (e.g. 3.05, 10.2)
 const toInput = (n: number, decimals: number) => String(parseFloat(n.toFixed(decimals)));
@@ -24,8 +19,6 @@ const METRIC_DECIMALS: Record<Field, number> = { length: 2, width: 2, thickness:
 
 interface SlabCalcOutput {
   slab: SlabResult;
-  totalCuFtWithWaste: number;
-  totalAreaSqFt: number;
   slabs: number;
   waste: number;
 }
@@ -40,6 +33,7 @@ export default function SlabCalculator() {
   const [preset, setPreset] = useState<string | null>(null);
   const [result, setResult] = useState<SlabCalcOutput | null>(null);
   const [copied, setCopied] = useState(false);
+  const [countError, setCountError] = useState<string | null>(null);
 
   const isMetric = unit === 'metric';
   const setters: Record<Field, (v: string) => void> = { length: setLength, width: setWidth, thickness: setThickness };
@@ -82,38 +76,31 @@ export default function SlabCalculator() {
   };
 
   const calculate = useCallback(() => {
-    const l = parseFloat(length);
-    const w = parseFloat(width);
-    const t = parseFloat(thickness);
-    const n = parseInt(numSlabs) || 1;
-    if (!l || !w || !t || l <= 0 || w <= 0 || t <= 0) return;
-    // The calculation works in feet and inches; convert metric input first
-    const lFt = isMetric ? l / M_PER_FT : l;
-    const wFt = isMetric ? w / M_PER_FT : w;
-    const tIn = isMetric ? t / CM_PER_IN : t;
-    setResult({
-      slab: calcSlab(lFt, wFt, tIn, n, waste),
-      totalCuFtWithWaste: lFt * wFt * (tIn / 12) * (1 + waste) * n,
-      totalAreaSqFt: lFt * wFt * n,
-      slabs: n,
-      waste,
-    });
-  }, [length, width, thickness, numSlabs, waste, isMetric]);
+    // Shared with the chatbot: checks the inputs, converts metric to ft and in, then calculates
+    const out = slabFromInput({ length, width, thickness, count: numSlabs, unit, waste });
+    if (!out.ok) {
+      // Invalid dimensions show nothing, as before; an invalid slab count shows a message
+      if (out.error.kind === 'count') { setCountError(out.error.message); setResult(null); }
+      return;
+    }
+    setCountError(null);
+    setResult({ slab: out.result, slabs: out.result.totalSlabs, waste });
+  }, [length, width, thickness, numSlabs, waste, unit]);
 
   const reset = () => {
     const defaultThickness = isMetric ? '10' : '4';
     source.current = { thickness: { value: defaultThickness, unit } };
     setLength(''); setWidth(''); setThickness(defaultThickness); setNumSlabs('1');
-    setWaste(0.10); setPreset(null); setResult(null); setCopied(false);
+    setWaste(0.10); setPreset(null); setResult(null); setCopied(false); setCountError(null);
   };
 
   // Display values: totals for all slabs, including waste
   const totals = result && {
-    cuYd: result.totalCuFtWithWaste / 27,
-    cuFt: result.totalCuFtWithWaste,
-    cuM: result.totalCuFtWithWaste * CUM_PER_CUFT,
-    sqFt: result.totalAreaSqFt,
-    sqM: result.totalAreaSqFt * SQM_PER_SQFT,
+    cuYd: result.slab.totals.cubicYards,
+    cuFt: result.slab.totals.cubicFeet,
+    cuM: result.slab.totals.cubicMeters,
+    sqFt: result.slab.totals.areaSqFt,
+    sqM: result.slab.totals.areaSqM,
   };
 
   const copyResults = () => {
@@ -186,9 +173,10 @@ export default function SlabCalculator() {
         <div>
           <label htmlFor="s-numslabs" className="input-label">Number of slabs</label>
           <div className="relative">
-            <input id="s-numslabs" type="number" min="1" step="1" value={numSlabs} onChange={(e) => setNumSlabs(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && calculate()} className="input-field pr-12" />
+            <input id="s-numslabs" type="number" min="1" step="1" value={numSlabs} onChange={(e) => setNumSlabs(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && calculate()} className={`input-field pr-12 ${countError ? 'border-error' : ''}`} aria-invalid={countError ? true : undefined} aria-describedby={countError ? 's-numslabs-err' : undefined} />
             <span className="absolute right-0 top-0 h-12 px-3 flex items-center text-[13px] text-gray-400 bg-gray-50 border-l border-gray-100 rounded-r-lg font-medium">#</span>
           </div>
+          {countError && <p id="s-numslabs-err" className="text-[12px] text-error mt-1" role="alert">{countError}</p>}
         </div>
       </div>
 

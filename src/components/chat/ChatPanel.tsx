@@ -221,7 +221,7 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
                         ))}
                       </dl>
                       {r.note && <p className="mt-1.5 text-[11px] text-gray-400">{r.note}</p>}
-                      <Link href={r.link.href} className="mt-2 inline-block text-[13px] font-semibold text-orange underline underline-offset-2">{r.link.label} →</Link>
+                      <Link href={/^\/[a-z0-9\-/]*$/.test(r.link.href) ? r.link.href : '/'} className="mt-2 inline-block text-[13px] font-semibold text-orange underline underline-offset-2">{r.link.label} →</Link>
                     </div>
                   ))}
                 </div>

@@ -10,5 +10,5 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  return handleChat(request); // answers 404 or 405, never a page
+  return handleChat(request); // allowance status (counts nothing), or 404 when the chatbot is off
 }

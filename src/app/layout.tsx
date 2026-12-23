@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import ChatLauncher from '@/components/chat/ChatLauncher';
 import '@/styles/globals.css';
 import { OG_IMAGE } from '@/lib/constants';
 
@@ -40,6 +41,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />
+        {/* Chatbot testing preview: only built in when NEXT_PUBLIC_CHAT_ENABLED=true (Vercel Preview only) */}
+        {process.env.NEXT_PUBLIC_CHAT_ENABLED === 'true' && <ChatLauncher />}
       </body>
     </html>
   );

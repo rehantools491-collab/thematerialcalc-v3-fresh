@@ -24,6 +24,19 @@ export function cuFtToCuM(cuFt: number): number {
   return cuFt * 0.0283168;
 }
 
+// Exact unit definitions, used by the slab totals and by unit conversion (src/lib/concreteInputs.ts)
+export const M_PER_FT = 0.3048;
+export const CM_PER_IN = 2.54;
+export const M2_PER_FT2 = 0.09290304;
+export const M3_PER_FT3 = 0.028316846592;
+
+// Bags needed for a volume: always rounded up to a whole bag. The ratio is first rounded to
+// 9 decimals so floating-point noise (3.3 / 0.3 = 11.000000000000002) does not add a bag
+// when the volume is an exact multiple of the bag yield (BUG-02).
+export function bagsFor(cuFt: number, yieldCuFt: number): number {
+  return Math.ceil(Number((cuFt / yieldCuFt).toFixed(9)));
+}
+
 export function applyWaste(value: number, wasteFactor: number): number {
   return value * (1 + wasteFactor);
 }
@@ -66,12 +79,23 @@ export function calcConcrete(
 
 // ── Slab Calculator ──
 
+export interface SlabTotals {
+  // All slabs together, waste included, full precision (format for display)
+  cubicFeet: number;
+  cubicYards: number;
+  cubicMeters: number;
+  // All slabs together, no waste
+  areaSqFt: number;
+  areaSqM: number;
+}
+
 export interface SlabResult extends ConcreteResult {
   totalSlabs: number;
   totalCubicYards: number;
   totalWithWaste: number;
   bags80: number;
   bags60: number;
+  totals: SlabTotals;
 }
 
 export function calcSlab(
@@ -82,16 +106,25 @@ export function calcSlab(
   wasteFactor: number
 ): SlabResult {
   const single = calcConcrete(lengthFt, widthFt, thicknessInches, wasteFactor);
-  const totalCuYd = single.cubicYards * numSlabs;
-  const totalWithWaste = single.withWaste.cubicYards * numSlabs;
-  const totalCuFtWaste = single.withWaste.cubicFeet * numSlabs;
+  // Totals come from the full-precision volume of all slabs, so the volume shown and the
+  // bag counts always agree (BUG-01). Same expression the slab page used before.
+  const totalCuFt = lengthFt * widthFt * (thicknessInches / 12) * numSlabs;
+  const totalCuFtWaste = lengthFt * widthFt * (thicknessInches / 12) * (1 + wasteFactor) * numSlabs;
+  const totalAreaSqFt = lengthFt * widthFt * numSlabs;
   return {
     ...single,
     totalSlabs: numSlabs,
-    totalCubicYards: round2(totalCuYd),
-    totalWithWaste: round2(totalWithWaste),
-    bags80: Math.ceil(totalCuFtWaste / 0.60),
-    bags60: Math.ceil(totalCuFtWaste / 0.45),
+    totalCubicYards: round2(cuFtToCuYd(totalCuFt)),
+    totalWithWaste: round2(cuFtToCuYd(totalCuFtWaste)),
+    bags80: bagsFor(totalCuFtWaste, 0.60),
+    bags60: bagsFor(totalCuFtWaste, 0.45),
+    totals: {
+      cubicFeet: totalCuFtWaste,
+      cubicYards: totalCuFtWaste / 27,
+      cubicMeters: totalCuFtWaste * M3_PER_FT3,
+      areaSqFt: totalAreaSqFt,
+      areaSqM: totalAreaSqFt * M2_PER_FT2,
+    },
   };
 }
 
@@ -190,9 +223,9 @@ function buildFootingResult(
       cuYd: round2(cuFtToCuYd(wasteCuFt)),
       cuM: round2(cuFtToCuM(wasteCuFt)),
     },
-    bags40: Math.ceil(wasteCuFt / 0.30),
-    bags60: Math.ceil(wasteCuFt / 0.45),
-    bags80: Math.ceil(wasteCuFt / 0.60),
+    bags40: bagsFor(wasteCuFt, 0.30),
+    bags60: bagsFor(wasteCuFt, 0.45),
+    bags80: bagsFor(wasteCuFt, 0.60),
   };
 }
 
@@ -228,7 +261,7 @@ export function calcBags(
   ];
 
   const bags: BagRow[] = yields.map((y) => {
-    const needed = Math.ceil(wasteCuFt / y.cuFt);
+    const needed = bagsFor(wasteCuFt, y.cuFt);
     const price = bagPrices[y.size];
     return {
       size: y.size,

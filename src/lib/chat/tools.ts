@@ -6,6 +6,7 @@ import {
   lengthToFeet, depthToInches, type UnitSystem, type Outcome,
 } from '../concreteInputs.ts';
 import { formatNumber, formatCurrency, M3_PER_FT3 } from '../calculations.ts';
+import { notGivenByVisitor, notGivenMessage, type Conversation } from './provenance.ts';
 
 export const WASTE_OPTIONS_PERCENT = [0, 5, 10, 15] as const;
 
@@ -303,11 +304,18 @@ const RUNNERS: Record<ToolName, (a: Args) => ToolOutcome> = {
   concrete_bags: runBags,
 };
 
-/** Runs a tool Gemini asked for. Unknown tools and bad arguments return an error, never a guess. */
-export function runTool(name: string, args: unknown): ToolOutcome {
+/**
+ * Runs a tool Gemini asked for. Unknown tools and bad arguments return an error, never a guess.
+ * With a conversation, every value must also have been given by the visitor (see provenance.ts).
+ */
+export function runTool(name: string, args: unknown, conversation?: Conversation): ToolOutcome {
   const runner = (RUNNERS as Record<string, ((a: Args) => ToolOutcome) | undefined>)[name];
   if (!runner) return fail(`Unknown calculator "${name}".`);
   const a = args && typeof args === 'object' && !Array.isArray(args) ? (args as Args) : {};
+  if (conversation) {
+    const missing = notGivenByVisitor(a, conversation);
+    if (missing.length > 0) return fail(notGivenMessage(missing));
+  }
   try {
     return runner(a);
   } catch {

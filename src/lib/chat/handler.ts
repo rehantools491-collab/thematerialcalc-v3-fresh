@@ -118,6 +118,11 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
     throw e;
   }
 
+  // What the visitor actually said: calculator values must come from here (no guessing)
+  const userTexts = parsed.messages.filter((m) => m.role === 'user').map((m) => m.text);
+  const lastAssistant = [...parsed.messages.slice(0, -1)].reverse().find((m) => m.role === 'assistant')?.text ?? '';
+  const conversation = { userTexts, lastAssistant };
+
   const contents: GeminiContent[] = parsed.messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
   const results: ResultCard[] = [];
   let reply = '';
@@ -137,7 +142,7 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
       }
       contents.push(res.content); // passed back exactly as received, thought signatures included
       const responses = calls.map((c) => {
-        const out = runTool(c.name, c.args);
+        const out = runTool(c.name, c.args, conversation);
         if (out.ok) results.push(out.card);
         return { functionResponse: { name: c.name, response: out.forModel, ...(c.id ? { id: c.id } : {}) } };
       });

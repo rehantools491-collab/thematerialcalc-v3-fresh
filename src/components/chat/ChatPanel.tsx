@@ -19,6 +19,17 @@ interface Msg {
 }
 
 const MAX_CHARS = 500; // the server enforces its own limit too
+
+/** Shows the assistant's text as plain text: removes markdown the model may still add. */
+function plain(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '$1 ($2)') // [Slab Calculator](/concrete-slab-calculator/) -> name (path)
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')               // other links: keep the words only
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[*-]\s+/gm, '• ');
+}
 const GREETING: Msg = {
   role: 'assistant',
   text: 'Hi! I can work out concrete for slabs, footings, pours, bags and cost using the MaterialCalc calculators. What are you building?',
@@ -131,7 +142,7 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
                       : 'max-w-[90%] text-sm text-gray-700'
                 }>
                   {m.role === 'notice' && <span className="sr-only">Notice: </span>}
-                  {m.role === 'assistant' && <p className="rounded-2xl rounded-bl-sm bg-gray-50 px-3.5 py-2 whitespace-pre-wrap break-words">{m.text}</p>}
+                  {m.role === 'assistant' && <p className="rounded-2xl rounded-bl-sm bg-gray-50 px-3.5 py-2 whitespace-pre-wrap break-words">{plain(m.text)}</p>}
                   {m.role !== 'assistant' && m.text}
                   {m.results?.map((r, j) => (
                     <div key={j} className="mt-2 rounded-xl border border-gray-100 bg-white p-3 shadow-sm">

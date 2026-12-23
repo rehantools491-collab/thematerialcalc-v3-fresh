@@ -8,6 +8,7 @@ import { handleChat } from '../src/lib/chat/handler.ts';
 import { readConfig, missingSettings } from '../src/lib/chat/config.ts';
 import { pacificDay, hashVisitor, visitorIp } from '../src/lib/chat/limits.ts';
 import { systemInstruction } from '../src/lib/chat/prompt.ts';
+import { notGivenByVisitor, numbersIn, unitSystemsIn } from '../src/lib/chat/provenance.ts';
 import { slabFromInput, concreteFromInput, footingFromInput, costFromInput, bagsFromInput, lengthToFeet, depthToInches } from '../src/lib/concreteInputs.ts';
 import { formatNumber, formatCurrency, M3_PER_FT3 } from '../src/lib/calculations.ts';
 
@@ -318,13 +319,13 @@ describe('Chat endpoint: the slab conversation from the brief', () => {
         text('Here are both results.'),
       ],
     });
-    const body = await (await handleChat(chatRequest([{ role: 'user', text: 'slab and bags' }]), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    const body = await (await handleChat(chatRequest([{ role: 'user', text: '10 by 10 ft slab, 4 inches, 1 slab, 10% waste, and bags for 10 cu ft' }]), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
     assert.deepEqual(body.results.map((r: { title: string }) => r.title), ['Concrete Slab Calculator', 'Concrete Bags Calculator']);
   });
 
   test('if Gemini gives no text after a tool, a neutral line is shown with the result', async () => {
     const w = fakeWorld({ gemini: [call('concrete_bags', { volume: 10, unit: 'imperial', waste_percent: 10 }), () => ({ json: { candidates: [{ content: { role: 'model', parts: [{ text: '' }] } }] } })] });
-    const body = await (await handleChat(chatRequest([{ role: 'user', text: 'bags for 10 cu ft' }]), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    const body = await (await handleChat(chatRequest([{ role: 'user', text: 'bags for 10 cu ft with 10% waste' }]), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
     assert.match(body.reply, /straight from the MaterialCalc calculator/);
     assert.equal(body.results.length, 1);
   });
@@ -499,5 +500,65 @@ describe('Chat helpers', () => {
     const s = systemInstruction('/gravel-calculator/');
     for (const p of ['/concrete-slab-calculator/', '/rebar-calculator/', '/gravel-calculator/', '/asphalt-calculator/']) assert.ok(s.includes(p));
     assert.match(s, /currently on this page: \/gravel-calculator\//);
+  });
+});
+
+// ── Never guess: values must come from the visitor (found in the first live preview test) ──
+
+describe('Never guess: every calculator value must come from the visitor', () => {
+  const slab = { length: 10, width: 12, thickness: 4, slabs: 1, unit: 'imperial', waste_percent: 10 };
+  test('live bug 23 Dec: "10 by 12 slab" + "4 inches" -> Gemini assumed 1 slab and 10% waste: both refused', () => {
+    const conv = { userTexts: ['I need concrete for a 10 by 12 slab.', '4 inches.'], lastAssistant: 'How thick will the slab be? Would you like 10% extra for waste?' };
+    assert.deepEqual(notGivenByVisitor(slab, conv), ['slabs', 'waste_percent']);
+  });
+  test('"yes" to the 10% the assistant offered is accepted; a stated count is accepted', () => {
+    const conv = { userTexts: ['10 by 12 slab, 4 inches, 1 slab', 'yes please'], lastAssistant: 'Do you want to add 10% extra for waste?' };
+    assert.deepEqual(notGivenByVisitor(slab, conv), []);
+  });
+  test('"yes" does not accept a value the assistant never offered', () => {
+    const conv = { userTexts: ['10 by 12 slab, 4 inches, 1 slab', 'yes'], lastAssistant: 'Do you want extra for waste?' };
+    assert.deepEqual(notGivenByVisitor(slab, conv), ['waste_percent']);
+  });
+  test('"no waste" allows 0%; number words count ("two slabs")', () => {
+    const conv = { userTexts: ['10 by 12 ft slab, 4 inches thick, two slabs, no waste'], lastAssistant: '' };
+    assert.deepEqual(notGivenByVisitor({ ...slab, slabs: 2, waste_percent: 0 }, conv), []);
+  });
+  test('missing unit is refused ("10 by 12, 4 thick")', () => {
+    const conv = { userTexts: ['slab 10 by 12, 4 thick, 2 slabs, 10% waste'], lastAssistant: '' };
+    assert.deepEqual(notGivenByVisitor({ ...slab, slabs: 2 }, conv), ['unit']);
+  });
+  test('a value Gemini converted itself is refused (3 m passed as 9.84 ft)', () => {
+    const conv = { userTexts: ['3 m by 3 m, 10 cm deep, 10% waste'], lastAssistant: '' };
+    assert.deepEqual(notGivenByVisitor({ length: 9.84, width: 9.84, depth: 3.94, unit: 'imperial', waste_percent: 10 }, conv), ['length', 'width', 'depth', 'unit']);
+    assert.deepEqual(notGivenByVisitor({ length: 3, width: 3, depth: 10, unit: 'metric', waste_percent: 10 }, conv), []);
+  });
+  test('price presets by name only when the assistant offered that price', () => {
+    const c = { length: 10, width: 10, depth: 4, unit: 'imperial', waste_percent: 10, price_per_cubic_yard: 150 };
+    assert.deepEqual(notGivenByVisitor(c, { userTexts: ['10 x 10 ft, 4 in, 10% waste', 'average'], lastAssistant: 'Prices: low $125, average $150, high $175 per cubic yard. Which one?' }), []);
+    assert.deepEqual(notGivenByVisitor(c, { userTexts: ['10 x 10 ft, 4 in, 10% waste', 'average'], lastAssistant: 'What price?' }), ['price_per_cubic_yard']);
+  });
+  test('number and unit reading', () => {
+    assert.deepEqual([...numbersIn('10x12, 4.5in, 1,000 sq ft, -2, three')].sort((a, b) => a - b), [-2, 3, 4.5, 10, 12, 1000]);
+    assert.deepEqual([...unitSystemsIn('a slab in my yard 10 by 12')], []);
+    assert.deepEqual([...unitSystemsIn("10' by 12', 4in")], ['imperial']);
+    assert.deepEqual([...unitSystemsIn('6m x 4m, 12 cm')], ['metric']);
+  });
+  test('endpoint: an assumed value goes back to Gemini as an error and no card is shown', async () => {
+    const w = fakeWorld({ gemini: [call('slab_concrete', slab), text('How many slabs are you building, and do you want 10% extra for waste?')] });
+    const history = [
+      { role: 'user', text: 'I need concrete for a 10 by 12 slab.' },
+      { role: 'assistant', text: 'How thick will the slab be?' },
+      { role: 'user', text: '4 inches.' },
+    ];
+    const body = await (await handleChat(chatRequest(history), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    assert.deepEqual(body.results, []);
+    assert.match(body.reply, /How many slabs/);
+    const err = w.geminiBodies[1].body.contents.at(-1).parts[0].functionResponse.response.error;
+    assert.match(err, /not given by the visitor: slabs, waste_percent/);
+  });
+  test('system rules ask for plain text and forbid assuming 1 slab or 10% waste', () => {
+    const s = systemInstruction('/');
+    assert.match(s, /Do not assume 1 slab, 10% waste or feet/);
+    assert.match(s, /Plain text only\. No markdown/);
   });
 });

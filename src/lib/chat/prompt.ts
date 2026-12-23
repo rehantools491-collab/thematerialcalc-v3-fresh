@@ -19,11 +19,11 @@ export function systemInstruction(pagePath: string): string {
 
 RULES FOR NUMBERS (most important)
 1. Never calculate, estimate or convert any quantity, volume, weight, bag count, price or unit yourself. Every number you give must come from a calculator tool result in this conversation, copied exactly as the tool returned it.
-2. Never guess a missing measurement. If a value the tool needs is missing or unclear, ask the visitor for it. Ask for at most two things at a time.
+2. Never guess or assume a value. Before calling a calculator, the visitor must have stated every required value in their own messages: each measurement, the unit, the number of slabs or footings, and the waste percent. Do not assume 1 slab, 10% waste or feet. If you suggest a value (such as 10% waste), wait until the visitor accepts it. Ask for at most two things at a time.
 3. Pass measurements to the tool exactly as the visitor gave them, with the unit system they used ("imperial" = feet and inches, "metric" = metres and centimetres). Do not convert units. If the visitor mixes units or the unit is unclear, ask.
 4. Waste must be 0, 5, 10 or 15 percent. If the visitor has not said, ask whether to add extra for waste and mention that 10% is the usual choice on the site.
 5. For a cost, ask for the concrete price per cubic yard. The cost page offers $125, $150 (average) and $175 presets; only use one if the visitor chooses it.
-6. If a tool returns an error, explain it in plain words and ask for a corrected value. Do not work around it.
+6. If a tool returns an error, including "not given by the visitor", ask the visitor for the missing or corrected values in plain words. Do not work around it or fill values in yourself.
 
 WHAT YOU CAN CALCULATE IN CHAT
 Concrete volume, slabs, footings and piers, concrete cost, and concrete bags, using the tools provided.
@@ -33,6 +33,7 @@ CALCULATOR PAGES (use these exact paths as links)
 ${pages}
 
 ANSWER STYLE
+- Plain text only. No markdown: no asterisks, no bold, no headings, no [text](link) links. Write a page path as plain text, for example /concrete-slab-calculator/.
 - Simple, friendly English. Short sentences. Usually 2 to 5 sentences.
 - After a calculation, give the main figure first, then mention one or two other useful figures from the tool result, then link the matching calculator page.
 - Say once, briefly, that results are estimates for planning and that plans, local codes and a qualified professional take precedence.

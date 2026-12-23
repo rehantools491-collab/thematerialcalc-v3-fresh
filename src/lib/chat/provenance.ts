@@ -1,0 +1,85 @@
+// "Never guess" guard. Before a calculator runs, every value Gemini passes must have been given
+// by the visitor in their own messages: the number itself, and the unit system. Values Gemini
+// assumed (1 slab, 10% waste) or converted itself (3 m → 9.84 ft) are refused, and Gemini is told
+// to ask the visitor instead.
+
+export interface Conversation {
+  userTexts: string[];   // the visitor's messages, oldest first
+  lastAssistant: string; // the assistant message the visitor last replied to ('' if none)
+}
+
+const NUMBER_WORDS: Record<string, number> = {
+  zero: 0, one: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+  nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100,
+};
+
+/** Every number written in the text, as digits (1,000 → 1000; -2 → -2) or as a word (two → 2). */
+export function numbersIn(text: string): Set<number> {
+  const t = text.toLowerCase().replace(/(\d),(?=\d{3}\b)/g, '$1');
+  const out = new Set<number>();
+  for (const m of t.matchAll(/-?\d+(?:\.\d+)?/g)) out.add(Number(m[0]));
+  for (const m of t.matchAll(/[a-z]+/g)) if (m[0] in NUMBER_WORDS) out.add(NUMBER_WORDS[m[0]]);
+  return out;
+}
+
+/** Numbers written as a percent: "10%", "10 %", "15 percent", "five percent". */
+export function percentsIn(text: string): Set<number> {
+  const t = text.toLowerCase();
+  const out = new Set<number>();
+  for (const m of t.matchAll(/(-?\d+(?:\.\d+)?)\s*(?:%|percent\b|per cent\b)/g)) out.add(Number(m[1]));
+  for (const m of t.matchAll(/\b([a-z]+)\s+(?:percent|per cent)\b/g)) if (m[1] in NUMBER_WORDS) out.add(NUMBER_WORDS[m[1]]);
+  return out;
+}
+
+/** Unit systems the visitor mentioned. A bare "in" is not counted (it is usually the English word). */
+export function unitSystemsIn(text: string): Set<'imperial' | 'metric'> {
+  const t = text.toLowerCase();
+  const out = new Set<'imperial' | 'metric'>();
+  if (/\b(feet|foot|ft|inch|inches|imperial|cu\.? ?ft|cubic f(ee|oo)t)\b/.test(t) || /\d\s*(in\b|["'″′])/.test(t)) out.add('imperial');
+  if (/\b(met(er|re)s?|centimet(er|re)s?|cm|mm|millimet(er|re)s?|metric|m³|m3)\b/.test(t) || /\d\s*m\b/.test(t)) out.add('metric');
+  return out;
+}
+
+const AFFIRM = /\b(yes|yeah|yep|yup|sure|ok|okay|fine|default|standard|usual|recommended|go ahead|sounds good|that works)\b/;
+const NO_WASTE = /\b(no waste|without waste|zero waste|no extra|none|0 ?%)\b/;
+const PRICE_WORDS: [RegExp, number][] = [[/\blow\b/, 125], [/\baverage\b/, 150], [/\bhigh\b/, 175]];
+
+const NUMERIC_FIELDS = [
+  'length', 'width', 'depth', 'thickness', 'diameter', 'volume', 'slabs', 'count', 'waste_percent',
+  'price_per_cubic_yard', 'delivery_fee', 'labor_per_sqft', 'price_40lb', 'price_50lb', 'price_60lb', 'price_80lb',
+] as const;
+
+/** Names of the arguments the visitor did not give. Empty = all values came from the visitor. */
+export function notGivenByVisitor(args: Record<string, unknown>, conv: Conversation): string[] {
+  const all = conv.userTexts.join('\n');
+  const latest = (conv.userTexts[conv.userTexts.length - 1] ?? '').toLowerCase();
+  const assistant = conv.lastAssistant.toLowerCase();
+  const nums = numbersIn(all);
+  const missing: string[] = [];
+
+  for (const field of NUMERIC_FIELDS) {
+    const v = args[field];
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue; // absent or invalid: the calculator check handles it
+    if (field === 'waste_percent') {
+      // Waste must be written as a percent by the visitor ("10%", "15 percent"), so a "10" from
+      // "10 by 12" is never read as 10% waste.
+      if (percentsIn(all).has(v)) continue;
+      if (v === 0 && NO_WASTE.test(all.toLowerCase())) continue;
+      if (AFFIRM.test(latest) && percentsIn(assistant).has(v)) continue; // "yes" to a waste % the assistant offered
+      missing.push(field);
+      continue;
+    }
+    if (nums.has(v)) continue;
+    if (field === 'price_per_cubic_yard' && PRICE_WORDS.some(([re, price]) => price === v && re.test(latest) && numbersIn(assistant).has(v))) continue;
+    missing.push(field);
+  }
+
+  const unit = args.unit;
+  if ((unit === 'imperial' || unit === 'metric') && !unitSystemsIn(all).has(unit)) missing.push('unit');
+  return missing;
+}
+
+export function notGivenMessage(fields: string[]): string {
+  return `These values were not given by the visitor: ${fields.join(', ')}. Ask the visitor for them in plain words (for "unit", ask whether the measurements are in feet/inches or metres/centimetres). Do not assume, default or convert any value.`;
+}

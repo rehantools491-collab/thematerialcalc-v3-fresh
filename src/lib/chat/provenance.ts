@@ -121,9 +121,43 @@ export function notGivenByVisitor(args: Record<string, unknown>, conv: Conversat
     if (after.size > 0 && !after.has(unit)) missing.push(`${field} unit`);
   }
 
+  // The visitor wrote a negative value (-10) and Gemini passed it without the sign: refuse, so the
+  // calculator sees the value as written and gives the page message (found in the live test, 24 Dec).
+  const negatives = negativesNotCorrected(conv.userTexts);
+  if (negatives.size > 0) {
+    const passed = [...PLAIN_FIELDS.map((f) => args[f]), ...MEASURE_FIELDS.map((f) => (isMeasurement(args[f]) ? (args[f] as { value: unknown }).value : undefined))]
+      .filter((v): v is number => typeof v === 'number');
+    for (const n of negatives) if (passed.includes(n) && !passed.includes(-n)) missing.push(`sign of ${n} (the visitor wrote -${n})`);
+  }
+
   const material = args.material;
   if (typeof material === 'string' && material in MATERIAL_WORDS && !MATERIAL_WORDS[material].test(lower)) missing.push('material');
   return missing;
+}
+
+/** Negative numbers the visitor wrote ("-10") and did not later restate as positive. */
+export function negativesNotCorrected(userTexts: string[]): Set<number> {
+  const out = new Set<number>();
+  userTexts.forEach((t, i) => {
+    for (const m of t.replace(/(\d),(?=\d{3}\b)/g, '$1').matchAll(/(^|[^\w.])-\s?(\d+(?:\.\d+)?)/g)) {
+      const n = Number(m[2]);
+      const later = userTexts.slice(i + 1).some((u) => numbersIn(u).has(n));
+      if (!later) out.add(n);
+    }
+  });
+  return out;
+}
+
+/**
+ * Numbers in Gemini's reply that came from nowhere verified: not written by the visitor, not in an
+ * earlier reply of this conversation, not in a calculator result or calculator message of this turn.
+ * Found in the live test (24 Dec): Gemini wrote its own bag counts (51, 67) without running a calculator.
+ */
+export function unverifiedNumbers(reply: string, sources: string[]): number[] {
+  const clean = (t: string) => t.toLowerCase().replace(/\b(m|yd|ft|cu|sq|in)[23]\b/g, '$1').replace(/[²³]/g, '');
+  const allowed = new Set<number>([0, 1, 5, 10, 15, 18, 40, 50, 60, 80, 125, 150, 175]);
+  for (const src of sources) for (const n of numbersIn(clean(src))) { allowed.add(n); allowed.add(Math.abs(n)); }
+  return [...numbersIn(clean(reply))].map(Math.abs).filter((n) => !allowed.has(n));
 }
 
 export function notGivenMessage(fields: string[]): string {

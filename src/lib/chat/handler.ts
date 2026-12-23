@@ -6,6 +6,7 @@ import { generate, textOf, callsOf, GeminiError, type GeminiContent } from './ge
 import { checkVisitor, takeSiteCall, refundVisitor, refundSiteCall, peekUsage, resetsAt, hashVisitor, visitorIp, LimitStoreError, type RedisConfig } from './limits.ts';
 import { systemInstruction } from './prompt.ts';
 import { TOOL_DECLARATIONS, runTool, type ResultCard } from './tools.ts';
+import { unverifiedNumbers } from './provenance.ts';
 
 export interface ChatDeps {
   env?: Record<string, string | undefined>;
@@ -168,6 +169,7 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
 
   const contents: GeminiContent[] = parsed.messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
   const results: ResultCard[] = [];
+  const toolTexts: string[] = []; // every calculator result and calculator message of this turn
   let reply = '';
 
   try {
@@ -196,6 +198,7 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
       const responses = calls.map((c) => {
         const out = runTool(c.name, c.args, conversation);
         if (out.ok) results.push(out.card);
+        toolTexts.push(JSON.stringify(out.forModel));
         return { functionResponse: { name: c.name, response: out.forModel, ...(c.id ? { id: c.id } : {}) } };
       });
       contents.push({ role: 'user', parts: responses });
@@ -208,6 +211,16 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
       return refuse('unavailable', 'gemini_error', { geminiKind: e.kind, status: e.status ?? null });
     }
     return refuse('unavailable', 'internal');
+  }
+
+  // Last check: Gemini may write numbers only from the visitor, earlier verified replies or a calculator.
+  const earlier = parsed.messages.filter((m) => m.role === 'assistant').map((m) => m.text);
+  const invented = reply ? unverifiedNumbers(reply, [...userTexts, ...earlier, ...toolTexts]) : [];
+  if (invented.length > 0) {
+    logRefusal('unverified_numbers', { count: invented.length, cards: results.length });
+    reply = results.length
+      ? 'Here is the result from the calculator. The numbers below come straight from the MaterialCalc calculator.'
+      : 'I can only give figures that come from the MaterialCalc calculators. Please tell me the measurements (with their units) and I will run the calculator for you.';
   }
 
   if (!reply) {

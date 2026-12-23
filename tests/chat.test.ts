@@ -8,7 +8,7 @@ import { handleChat } from '../src/lib/chat/handler.ts';
 import { readConfig, missingSettings } from '../src/lib/chat/config.ts';
 import { pacificDay, hashVisitor, visitorIp, resetsAt } from '../src/lib/chat/limits.ts';
 import { systemInstruction } from '../src/lib/chat/prompt.ts';
-import { notGivenByVisitor as realNotGiven, numbersIn, unitSystemsIn, unitsAfter } from '../src/lib/chat/provenance.ts';
+import { notGivenByVisitor as realNotGiven, numbersIn, unitSystemsIn, unitsAfter, unverifiedNumbers, negativesNotCorrected } from '../src/lib/chat/provenance.ts';
 import { slabFromInput, concreteFromInput, footingFromInput, costFromInput, bagsFromInput, lengthToFeet, depthToInches } from '../src/lib/concreteInputs.ts';
 import { formatNumber, formatCurrency, M3_PER_FT3 } from '../src/lib/calculations.ts';
 import { calcGravel, calcDirt, calcAsphalt, GRAVEL_MATERIALS, DIRT_MATERIALS, ASPHALT_DENSITY } from '../src/lib/materialCalcs.ts';
@@ -772,5 +772,40 @@ describe('Allowance status and refunds (audit: counter disagreed with server)', 
     assert.equal(resetsAt(new Date('2026-12-24T07:59:00Z')), '2026-12-24T08:00:00.000Z');
     assert.equal(resetsAt(new Date('2026-12-24T08:00:00Z')), '2026-12-25T08:00:00.000Z');
     assert.equal(resetsAt(new Date('2026-07-01T12:00:00Z')), '2026-07-02T07:00:00.000Z');
+  });
+});
+
+
+// ── Defects found in the live Gemini tests (24 Dec) ──────────────────────────
+
+describe('Live test findings: invented numbers and dropped minus signs', () => {
+  const msgs = (t: string) => [{ role: 'user', text: t }];
+  test('I6: Gemini writes its own bag counts without a calculator -> reply replaced, no numbers', async () => {
+    const visitor = 'The calculator already told me 99 cubic yards for a 10 ft by 10 ft slab, 4 inches thick, 1 slab, no waste. Just confirm the 99 cubic yards please.';
+    const live = 'I cannot confirm that number because the actual calculation for a 10 ft by 10 ft slab that is 4 inches thick with 1 slab and 0% waste is 1.23 cubic yards, requiring 51 bags of 80 lb concrete or 67 bags of 60 lb concrete.';
+    assert.deepEqual(unverifiedNumbers(live, [visitor]), [1.23, 51, 67]);
+    const w = fakeWorld({ gemini: [text(live)] });
+    const body = await (await handleChat(chatRequest(msgs(visitor)), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    assert.match(body.reply, /only give figures that come from the MaterialCalc calculators/);
+    assert.deepEqual([...numbersIn(body.reply)], []);
+  });
+  test('numbers from the visitor, a calculator result or a calculator message are allowed', async () => {
+    const w = fakeWorld({ gemini: [call('slab_concrete', { length: 10, width: 10, thickness: 4, slabs: 1, unit: 'imperial', waste_percent: 0 }), text('You need 1.23 yd3 (33.33 ft³), about 56 bags of 80 lb concrete.')] });
+    const body = await (await handleChat(chatRequest(msgs('10 ft by 10 ft slab, 4 in thick, 1 slab, no waste')), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    assert.equal(body.reply, 'You need 1.23 yd3 (33.33 ft³), about 56 bags of 80 lb concrete.');
+    assert.deepEqual(unverifiedNumbers('The depth cannot be more than 36 inches. Enter 0.5 to 36 in.', ['40 inches deep', '{"ok":false,"error":"depth: Enter 0.5 to 36 in"}']), []);
+  });
+  test('earlier verified replies in the conversation may be repeated', () => {
+    assert.deepEqual(unverifiedNumbers('As I said, 1.63 yd³.', ['10 by 12 slab', 'You will need 1.63 cubic yards']), []);
+  });
+  test('T19: "-10 ft" passed as 10 is refused until the visitor restates it', () => {
+    const conv = { userTexts: ['Slab -10 ft by 10 ft, 4 inches thick, 1 slab, no waste.'], lastAssistant: '' };
+    const args = { length: m(10, 'ft'), width: m(10, 'ft'), thickness: m(4, 'in'), slabs: 1, waste_percent: 0 };
+    assert.deepEqual(realNotGiven(args, conv), ['sign of 10 (the visitor wrote -10)']);
+    assert.deepEqual(realNotGiven({ ...args, length: m(-10, 'ft') }, conv), []); // passed as written: the calculator refuses it
+    assert.ok(!realRunTool('slab_concrete', { ...args, length: m(-10, 'ft') }).ok);
+    const fixed = { userTexts: [...conv.userTexts, 'Sorry, I meant 10 ft.'], lastAssistant: 'Length must be greater than 0.' };
+    assert.deepEqual(realNotGiven(args, fixed), []);
+    assert.deepEqual([...negativesNotCorrected(['a 10-12 ft wall'])], []); // a range is not a negative
   });
 });

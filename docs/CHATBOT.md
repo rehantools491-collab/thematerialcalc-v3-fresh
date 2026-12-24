@@ -57,3 +57,12 @@ Files: `src/lib/chat/*` (server), `src/app/api/chat/route.ts` (endpoint),
 - At most 3 tool rounds per message.
 - Nothing is stored except anonymous counters (`mc:chat:*` keys, expire after 2 days).
   Logs record only the kind of refusal or error (`chat_refused`), never message text, IPs or hashes.
+
+## Region and privacy
+
+- Not offered in the EEA, Switzerland or the UK (Gemini free-tier terms): `src/lib/chat/region.ts`
+  reads Vercel's `x-vercel-ip-country`. The API refuses those countries (403 `region`) and the
+  launcher is shown only after `GET /api/chat/?region=1` says `{ offered: true }`.
+- The Privacy Policy gets an "AI Assistant" section (and a new "Last updated" date) only when
+  `NEXT_PUBLIC_CHAT_ENABLED=true`. With the chatbot off, the page is identical to before.
+  The footer is unchanged.

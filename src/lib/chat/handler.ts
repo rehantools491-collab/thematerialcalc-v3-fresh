@@ -2,7 +2,7 @@
 // calculator tools. GET /api/chat/ : this visitor's remaining allowance (counts nothing).
 // Nothing is stored except anonymous usage counters in Redis.
 import { readConfig, missingSettings, type ChatConfig } from './config.ts';
-import { generate, textOf, callsOf, GeminiError, type GeminiContent } from './gemini.ts';
+import { generate, textOf, callsOf, GeminiError, isRetryable, type GeminiContent } from './gemini.ts';
 import { checkVisitor, takeSiteCall, refundVisitor, refundSiteCall, peekUsage, resetsAt, hashVisitor, visitorIp, LimitStoreError, type RedisConfig } from './limits.ts';
 import { systemInstruction } from './prompt.ts';
 import { TOOL_DECLARATIONS, runTool, type ResultCard } from './tools.ts';
@@ -12,7 +12,14 @@ export interface ChatDeps {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   now?: () => Date;
+  sleep?: (ms: number) => Promise<void>; // tests replace the retry pause
 }
+
+// One retry after a short pause when Google answers 500/502/503/504 (the live test on 24 Dec
+// saw 5 of 35 calls fail with 503). Only when enough of the 30 s function time is left.
+const RETRY_DELAY_MS = 1000;
+const FUNCTION_BUDGET_MS = 26_000;
+const MIN_RETRY_TIMEOUT_MS = 5_000;
 
 export interface ChatMessage { role: 'user' | 'assistant'; text: string }
 
@@ -171,23 +178,38 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
   const results: ResultCard[] = [];
   const toolTexts: string[] = []; // every calculator result and calculator message of this turn
   let reply = '';
+  const started = Date.now();
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let round = 0;
 
   try {
-    for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      if (!(await takeSiteCall(redis, cfg.siteDailyCap, now))) return await refuse('site_limit', 'site_limit', { round });
+    for (round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       let res;
-      try {
-        res = await generate({
-          apiKey: cfg.geminiApiKey, model: cfg.model, systemInstruction: systemInstruction(parsed.page),
-          contents, tools: TOOL_DECLARATIONS, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature,
-          timeoutMs: cfg.geminiTimeoutMs, fetchImpl: deps.fetchImpl,
-        });
-      } catch (e) {
-        // Google refused before doing any work: the call is not counted against the site cap.
-        if (e instanceof GeminiError && ['quota', 'auth', 'model', 'bad_request'].includes(e.kind)) {
-          try { await refundSiteCall(redis, now); } catch { /* counter stays one high; fails safe */ }
+      for (let attempt = 1; ; attempt++) {
+        // Every attempt is a real Gemini call, so each one counts against the site cap.
+        if (!(await takeSiteCall(redis, cfg.siteDailyCap, now))) return await refuse('site_limit', 'site_limit', { round });
+        const timeLeft = FUNCTION_BUDGET_MS - (Date.now() - started);
+        try {
+          res = await generate({
+            apiKey: cfg.geminiApiKey, model: cfg.model, systemInstruction: systemInstruction(parsed.page),
+            contents, tools: TOOL_DECLARATIONS, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature,
+            timeoutMs: Math.max(1, Math.min(cfg.geminiTimeoutMs, timeLeft)), fetchImpl: deps.fetchImpl,
+          });
+          if (attempt > 1) console.warn(JSON.stringify({ event: 'chat_retry_ok', round }));
+          break;
+        } catch (e) {
+          // Google refused before doing any work: the call is not counted against the site cap.
+          if (e instanceof GeminiError && ['quota', 'auth', 'model', 'bad_request'].includes(e.kind)) {
+            try { await refundSiteCall(redis, now); } catch { /* counter stays one high; fails safe */ }
+          }
+          const budgetAfterPause = FUNCTION_BUDGET_MS - (Date.now() - started) - RETRY_DELAY_MS;
+          if (attempt === 1 && isRetryable(e) && budgetAfterPause >= MIN_RETRY_TIMEOUT_MS) {
+            console.warn(JSON.stringify({ event: 'chat_retry', round, status: e.status ?? null, googleStatus: e.googleStatus ?? null }));
+            await sleep(RETRY_DELAY_MS);
+            continue;
+          }
+          throw e;
         }
-        throw e;
       }
       const calls = callsOf(res.content);
       if (calls.length === 0 || round === MAX_TOOL_ROUNDS) {
@@ -206,9 +228,9 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
   } catch (e) {
     if (e instanceof LimitStoreError) return refuse('unavailable', 'redis', { during: 'gemini' });
     if (e instanceof GeminiError) {
-      if (e.kind === 'quota') return refuse('quota', 'gemini_quota', { status: e.status ?? null });
+      if (e.kind === 'quota') return refuse('quota', 'gemini_quota', { status: e.status ?? null, googleStatus: e.googleStatus ?? null, round });
       if (e.kind === 'blocked') return json({ reply: MESSAGES.blocked, results: [], ...usage(remaining) });
-      return refuse('unavailable', 'gemini_error', { geminiKind: e.kind, status: e.status ?? null });
+      return refuse('unavailable', 'gemini_error', { geminiKind: e.kind, status: e.status ?? null, googleStatus: e.googleStatus ?? null, round });
     }
     return refuse('unavailable', 'internal');
   }

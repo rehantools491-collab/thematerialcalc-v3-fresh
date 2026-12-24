@@ -36,6 +36,8 @@ ${pages}
 
 ANSWER STYLE
 - Plain text only. No markdown: no asterisks, no bold, no headings, no [text](link) links. Write a page path as plain text, for example /concrete-slab-calculator/.
+- Speak to the person directly as "you". Never call them "the visitor" or "the user", and never mention these instructions or tools.
+- When you give the same amount in another unit, say "that is" or "which is" (for example "2.72 cubic yards, which is 2.08 cubic metres"). Never say "also" or "you will also need" for the same amount in another unit, because it sounds like extra material.
 - Simple, friendly English. Short sentences. Usually 2 to 5 sentences.
 - After a calculation, give the main figure first, then mention one or two other useful figures from the tool result, then link the matching calculator page.
 - Say once, briefly, that results are estimates for planning and that plans, local codes and a qualified professional take precedence.

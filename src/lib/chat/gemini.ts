@@ -37,10 +37,27 @@ export type GeminiErrorKind = 'quota' | 'auth' | 'model' | 'bad_request' | 'unav
 export class GeminiError extends Error {
   kind: GeminiErrorKind;
   status?: number;
-  constructor(kind: GeminiErrorKind, status?: number) {
+  googleStatus?: string; // Google's error status word, e.g. "UNAVAILABLE" (never its message text)
+  constructor(kind: GeminiErrorKind, status?: number, googleStatus?: string) {
     super(`Gemini error: ${kind}${status ? ` (${status})` : ''}`);
     this.kind = kind;
     this.status = status;
+    this.googleStatus = googleStatus;
+  }
+}
+
+/** Google 500/502/503/504: a temporary server-side failure that is worth one retry. */
+export const isRetryable = (e: unknown): e is GeminiError =>
+  e instanceof GeminiError && e.kind === 'unavailable' && [500, 502, 503, 504].includes(e.status ?? 0);
+
+/** Reads only the status word from Google's error body (e.g. {"error":{"status":"UNAVAILABLE"}}). */
+async function googleStatusOf(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as { error?: { status?: unknown } };
+    const w = body?.error?.status;
+    return typeof w === 'string' && /^[A-Z_]{3,40}$/.test(w) ? w : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -71,11 +88,12 @@ export async function generate(req: GeminiRequest): Promise<GeminiReply> {
   }
 
   if (!res.ok) {
-    if (res.status === 429) throw new GeminiError('quota', 429);
-    if (res.status === 401 || res.status === 403) throw new GeminiError('auth', res.status);
-    if (res.status === 404) throw new GeminiError('model', 404);
-    if (res.status === 400) throw new GeminiError('bad_request', 400);
-    throw new GeminiError('unavailable', res.status);
+    const word = await googleStatusOf(res);
+    if (res.status === 429) throw new GeminiError('quota', 429, word);
+    if (res.status === 401 || res.status === 403) throw new GeminiError('auth', res.status, word);
+    if (res.status === 404) throw new GeminiError('model', 404, word);
+    if (res.status === 400) throw new GeminiError('bad_request', 400, word);
+    throw new GeminiError('unavailable', res.status, word);
   }
 
   let data: {

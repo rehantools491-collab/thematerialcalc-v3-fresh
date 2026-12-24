@@ -809,3 +809,56 @@ describe('Live test findings: invented numbers and dropped minus signs', () => {
     assert.deepEqual([...negativesNotCorrected(['a 10-12 ft wall'])], []); // a range is not a negative
   });
 });
+
+
+// ── One retry for Google 5xx (live test 24 Dec: 5 of 35 calls failed with 503) ──
+
+describe('Retry once on Google 500/502/503/504', () => {
+  const msgs = [{ role: 'user', text: 'hi' }];
+  const noPause = { sleep: async () => {} };
+  const g503 = () => ({ status: 503, json: { error: { code: 503, message: 'The model is overloaded.', status: 'UNAVAILABLE' } } });
+  const quiet = async <T>(fn: () => Promise<T>) => { const lines: string[] = []; const o = console.warn; console.warn = (x: unknown) => { lines.push(String(x)); }; try { return { out: await fn(), lines }; } finally { console.warn = o; } };
+
+  test('503 then success: the visitor gets the answer; both calls count against the site cap', async () => {
+    const w = fakeWorld({ gemini: [g503, text('Hello! What are you building?')] });
+    const { out, lines } = await quiet(async () => (await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0), ...noPause })).json());
+    assert.equal(out.reply, 'Hello! What are you building?');
+    assert.equal(out.remaining, 9);
+    assert.equal(w.geminiBodies.length, 2);
+    assert.equal(w.store.get('mc:chat:site:2026-12-23'), 2);
+    assert.match(lines[0], /"event":"chat_retry".*"status":503.*"googleStatus":"UNAVAILABLE"/);
+    assert.match(lines[1], /"event":"chat_retry_ok"/);
+  });
+  test('503 twice: one retry only, then "temporarily unavailable"; the message is refunded', async () => {
+    const w = fakeWorld({ gemini: [g503, g503, text('never')] });
+    const { out, lines } = await quiet(async () => (await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0), ...noPause })).json());
+    assert.deepEqual([out.error, out.scope, out.remaining], ['unavailable', 'service', 10]);
+    assert.equal(w.geminiBodies.length, 2);
+    assert.match(lines.at(-1)!, /"kind":"gemini_error".*"googleStatus":"UNAVAILABLE".*"round":0/);
+    for (const l of lines) assert.ok(!l.includes('overloaded') && !l.includes('203.0.113.7')); // no Google message text, no IP
+  });
+  test('no retry for 429 quota, 400, 401/403, 404, network errors or timeouts', async () => {
+    for (const step of [() => ({ status: 429, json: {} }), () => ({ status: 400, json: {} }), () => ({ status: 403, json: {} }), () => ({ status: 404, json: {} }), () => ({ throws: 'network' as const })]) {
+      const w = fakeWorld({ gemini: [step, text('never')] });
+      await quiet(() => handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0), ...noPause }));
+      assert.equal(w.geminiBodies.length, 1);
+    }
+  });
+  test('a retry is not made when the site cap is used up by the failed call', async () => {
+    const w = fakeWorld({ gemini: [g503, text('never')] });
+    const { out } = await quiet(async () => (await handleChat(chatRequest(msgs), { env: { ...ENV, CHAT_SITE_DAILY_GEMINI_CALLS: '1' }, fetchImpl: w.fetchImpl, now: at(0), ...noPause })).json());
+    assert.deepEqual([out.error, out.remaining], ['site_limit', 10]);
+    assert.equal(w.geminiBodies.length, 1);
+  });
+  test('a retry in a tool round keeps the calculator result', async () => {
+    const w = fakeWorld({ gemini: [call('concrete_bags', { volume: 10, unit: 'imperial', waste_percent: 10 }), g503, text('You need 19 bags of 80 lb.')] });
+    const { out } = await quiet(async () => (await handleChat(chatRequest([{ role: 'user', text: 'bags for 10 cu ft, 10% waste' }]), { env: ENV, fetchImpl: w.fetchImpl, now: at(0), ...noPause })).json());
+    assert.equal(out.results.length, 1);
+    assert.equal(w.geminiBodies.length, 3);
+  });
+  test('the prompt tells Gemini to say "you", and "which is" for the same amount in another unit', () => {
+    const p = systemInstruction('/');
+    assert.match(p, /Never call them "the visitor"/);
+    assert.match(p, /Never say "also"/);
+  });
+});

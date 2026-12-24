@@ -45,7 +45,7 @@ export default function ChatLauncher() {
           onMouseEnter={() => { void loadPanel(); }}
           onFocus={() => { void loadPanel(); }}
           aria-label="Open the MaterialCalc assistant (testing preview)"
-          className="fixed z-40 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 h-14 w-14 sm:w-auto justify-center sm:pl-4 sm:pr-5 rounded-full bg-navy text-white shadow-lg flex items-center gap-2 text-sm font-semibold hover:bg-[#152a49] focus:outline-none focus-visible:ring-4 focus-visible:ring-orange/40"
+          className="fixed z-40 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 h-14 w-14 sm:w-auto justify-center sm:pl-4 sm:pr-5 rounded-full bg-navy text-white shadow-lg ring-2 ring-white/90 flex items-center gap-2 text-sm font-semibold hover:bg-[#152a49] focus:outline-none focus-visible:ring-4 focus-visible:ring-orange/40"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5v-8Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />

@@ -13,7 +13,20 @@ export default function ChatLauncher() {
   const [everOpened, setEverOpened] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
+  const [typing, setTyping] = useState(false);
   const close = () => setOpen(false);
+
+  // Phones: while the visitor is typing in a calculator field, hide the button so it never
+  // covers the field (real phone test, 24 Dec). It comes back when the field loses focus.
+  useEffect(() => {
+    const isField = (t: EventTarget | null) =>
+      t instanceof HTMLElement && t.matches('input, textarea, select') && !t.closest('[role="dialog"]');
+    const onIn = (e: FocusEvent) => { if (window.innerWidth < 640 && isField(e.target)) setTyping(true); };
+    const onOut = (e: FocusEvent) => { if (isField(e.target)) setTyping(false); };
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    return () => { document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut); };
+  }, []);
 
   // When the panel closes, the button comes back: return keyboard focus to it.
   useEffect(() => {
@@ -22,7 +35,9 @@ export default function ChatLauncher() {
 
   return (
     <>
-      {!open && (
+      {/* Phones: room at the end of the page, so any part of it can be scrolled above the button */}
+      <div aria-hidden="true" className="h-20 bg-navy sm:hidden" />
+      {!open && !typing && (
         <button
           ref={buttonRef}
           type="button"
@@ -30,14 +45,14 @@ export default function ChatLauncher() {
           onMouseEnter={() => { void loadPanel(); }}
           onFocus={() => { void loadPanel(); }}
           aria-label="Open the MaterialCalc assistant (testing preview)"
-          className="fixed z-40 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 h-14 pl-4 pr-5 rounded-full bg-navy text-white shadow-lg flex items-center gap-2 text-sm font-semibold hover:bg-[#152a49] focus:outline-none focus-visible:ring-4 focus-visible:ring-orange/40"
+          className="fixed z-40 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 h-14 w-14 sm:w-auto justify-center sm:pl-4 sm:pr-5 rounded-full bg-navy text-white shadow-lg flex items-center gap-2 text-sm font-semibold hover:bg-[#152a49] focus:outline-none focus-visible:ring-4 focus-visible:ring-orange/40"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5v-8Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
             <path d="M8 8.5h8M8 11.5h5" stroke="#E8862A" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
-          Ask MaterialCalc
-          <span className="ml-1 text-[10px] font-bold uppercase tracking-wide bg-orange-accent text-navy rounded px-1.5 py-0.5">Beta</span>
+          <span className="hidden sm:inline">Ask MaterialCalc</span>
+          <span className="hidden sm:inline ml-1 text-[10px] font-bold uppercase tracking-wide bg-orange-accent text-navy rounded px-1.5 py-0.5">Beta</span>
         </button>
       )}
       {everOpened && <ChatPanel open={open} onClose={close} />}

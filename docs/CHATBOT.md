@@ -66,3 +66,11 @@ Files: `src/lib/chat/*` (server), `src/app/api/chat/route.ts` (endpoint),
 - The Privacy Policy gets an "AI Assistant" section (and a new "Last updated" date) only when
   `NEXT_PUBLIC_CHAT_ENABLED=true`. With the chatbot off, the page is identical to before.
   The footer is unchanged.
+
+## Bot protection (Vercel BotID, Basic, free)
+
+- `src/instrumentation-client.ts` runs `initBotId()` for `POST /api/chat/` only when
+  `NEXT_PUBLIC_CHAT_ENABLED=true` (otherwise no BotID code is loaded).
+- `src/app/api/chat/route.ts` passes `checkBotId()` to the handler; requests flagged as bots, or a
+  failing check, get 403 `bot` before Redis or Gemini. GET (allowance, region) is not checked.
+- Measured: +2.3 KB gzip; Lighthouse median unchanged (91 vs 91, same local setup).

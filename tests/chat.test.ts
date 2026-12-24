@@ -915,3 +915,41 @@ describe('Region: no chatbot in the EEA, Switzerland or the UK', () => {
     assert.equal(res.status, 404);
   });
 });
+
+
+// ── Vercel BotID (Basic) on chat messages ──
+
+describe('Bot protection (Vercel BotID)', () => {
+  const msgs = [{ role: 'user', text: 'hi' }];
+  test('a request BotID marks as a bot is refused before Redis or Gemini', async () => {
+    const w = fakeWorld({ gemini: [text('never')] });
+    const lines: string[] = []; const o = console.warn; console.warn = (x: unknown) => { lines.push(String(x)); };
+    let res: Response;
+    try { res = await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0), isBot: async () => true }); } finally { console.warn = o; }
+    const body = await res.json();
+    assert.deepEqual([res.status, body.error], [403, 'bot']);
+    assert.match(body.message, /could not be verified/);
+    assert.equal(w.commands.length, 0);
+    assert.equal(w.geminiBodies.length, 0);
+    assert.match(lines.join(), /"kind":"bot"/);
+  });
+  test('if the BotID check itself fails, the request is refused (fail closed)', async () => {
+    const w = fakeWorld({ gemini: [text('never')] });
+    const o = console.warn; console.warn = () => {};
+    let res: Response;
+    try { res = await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0), isBot: async () => { throw new Error('botid down'); } }); } finally { console.warn = o; }
+    assert.equal(res.status, 403);
+    assert.equal(w.geminiBodies.length, 0);
+  });
+  test('a real browser session goes through as before', async () => {
+    const w = fakeWorld({ gemini: [text('Hello')] });
+    const body = await (await handleChat(chatRequest(msgs), { env: ENV, fetchImpl: w.fetchImpl, now: at(0), isBot: async () => false })).json();
+    assert.equal(body.reply, 'Hello');
+  });
+  test('the allowance and region checks (GET) are not BotID-checked', async () => {
+    let called = false;
+    const res = await handleChat(new Request('https://preview.test/api/chat/', { method: 'GET', headers: { 'sec-fetch-site': 'same-origin' } }), { env: ENV, fetchImpl: fakeWorld().fetchImpl, now: at(0), isBot: async () => { called = true; return true; } });
+    assert.equal(res.status, 200);
+    assert.equal(called, false);
+  });
+});

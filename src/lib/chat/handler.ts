@@ -14,6 +14,7 @@ export interface ChatDeps {
   fetchImpl?: typeof fetch;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>; // tests replace the retry pause
+  isBot?: () => Promise<boolean>;         // Vercel BotID check for POST (route.ts); absent in tests unless given
 }
 
 // One retry after a short pause when Google answers 500/502/503/504 (the live test on 24 Dec
@@ -29,7 +30,7 @@ const MAX_ASSISTANT_CHARS = 4_000;
 const MAX_TOOL_ROUNDS = 3;
 
 type ErrorCode = 'not_found' | 'method' | 'origin' | 'bad_request' | 'too_long' | 'consent' | 'rate_minute' | 'rate_day'
-  | 'site_limit' | 'quota' | 'unavailable' | 'not_configured' | 'blocked' | 'region';
+  | 'site_limit' | 'quota' | 'unavailable' | 'not_configured' | 'blocked' | 'region' | 'bot';
 
 // Who ran out: the visitor, the whole site, Google's Gemini quota, or a service (Redis / Gemini down).
 type Scope = 'visitor_minute' | 'visitor_day' | 'site' | 'gemini_quota' | 'service' | 'region';
@@ -49,6 +50,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   not_configured: 'The assistant is not set up yet.',
   blocked: 'Sorry, I can\'t help with that. I can help you calculate construction materials.',
   region: 'The MaterialCalc assistant is not available in your country. All calculators on this site work as usual.',
+  bot: 'This request could not be verified. Please reload the page and try again. The calculators on this site still work as usual.',
 };
 
 const SCOPE: Partial<Record<ErrorCode, Scope>> = {
@@ -57,7 +59,7 @@ const SCOPE: Partial<Record<ErrorCode, Scope>> = {
 
 const STATUS: Record<ErrorCode, number> = {
   not_found: 404, method: 405, origin: 403, bad_request: 400, too_long: 413, consent: 400, rate_minute: 429, rate_day: 429,
-  site_limit: 429, quota: 503, unavailable: 503, not_configured: 503, blocked: 200, region: 403,
+  site_limit: 429, quota: 503, unavailable: 503, not_configured: 503, blocked: 200, region: 403, bot: 403,
 };
 
 function json(body: unknown, status = 200): Response {
@@ -143,6 +145,13 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
   if (missingSettings(cfg).length > 0) return error('not_configured');
   if (req.method === 'GET') return status(req, cfg, deps);
   if (!(req.headers.get('content-type') ?? '').includes('application/json')) return error('bad_request');
+
+  // Bot protection before any Redis or Gemini work. If the check itself fails, refuse (fail closed).
+  if (deps.isBot) {
+    let bot = true;
+    try { bot = await deps.isBot(); } catch { logRefusal('botid_error'); }
+    if (bot) { logRefusal('bot'); return error('bot'); }
+  }
 
   const raw = await req.text();
   if (raw.length > MAX_BODY_BYTES) return error('too_long');

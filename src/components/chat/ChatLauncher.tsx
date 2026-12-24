@@ -14,6 +14,32 @@ export default function ChatLauncher() {
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const [typing, setTyping] = useState(false);
+  // Not offered in the EEA, Switzerland or the UK (Gemini free-tier terms). The server decides from
+  // the visitor's country; until it answers, or if the check fails, the button stays hidden.
+  const [offered, setOffered] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem('mc-chat-offered');
+      if (saved === '1') { setOffered(true); return; }
+      if (saved === '0') return;
+    } catch { /* storage unavailable: ask the server */ }
+    let cancelled = false;
+    const ask = () => {
+      fetch('/api/chat/?region=1', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : { offered: false }))
+        .then((d) => {
+          const ok = d?.offered === true;
+          try { sessionStorage.setItem('mc-chat-offered', ok ? '1' : '0'); } catch { /* ignore */ }
+          if (!cancelled) setOffered(ok);
+        })
+        .catch(() => { /* fails closed: no button */ });
+    };
+    // After the page has settled, so the check never competes with the page itself
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(ask); else setTimeout(ask, 1);
+    return () => { cancelled = true; };
+  }, []);
   const close = () => setOpen(false);
 
   // Phones: while the visitor is typing in a calculator field, hide the button so it never
@@ -37,7 +63,7 @@ export default function ChatLauncher() {
     <>
       {/* Phones: room at the end of the page, so any part of it can be scrolled above the button */}
       <div aria-hidden="true" className="h-20 bg-navy sm:hidden" />
-      {!open && !typing && (
+      {offered && !open && !typing && (
         <button
           ref={buttonRef}
           type="button"

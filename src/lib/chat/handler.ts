@@ -7,6 +7,7 @@ import { checkVisitor, takeSiteCall, refundVisitor, refundSiteCall, peekUsage, r
 import { systemInstruction } from './prompt.ts';
 import { TOOL_DECLARATIONS, runTool, type ResultCard } from './tools.ts';
 import { unverifiedNumbers } from './provenance.ts';
+import { offeredHere } from './region.ts';
 
 export interface ChatDeps {
   env?: Record<string, string | undefined>;
@@ -28,10 +29,10 @@ const MAX_ASSISTANT_CHARS = 4_000;
 const MAX_TOOL_ROUNDS = 3;
 
 type ErrorCode = 'not_found' | 'method' | 'origin' | 'bad_request' | 'too_long' | 'consent' | 'rate_minute' | 'rate_day'
-  | 'site_limit' | 'quota' | 'unavailable' | 'not_configured' | 'blocked';
+  | 'site_limit' | 'quota' | 'unavailable' | 'not_configured' | 'blocked' | 'region';
 
 // Who ran out: the visitor, the whole site, Google's Gemini quota, or a service (Redis / Gemini down).
-type Scope = 'visitor_minute' | 'visitor_day' | 'site' | 'gemini_quota' | 'service';
+type Scope = 'visitor_minute' | 'visitor_day' | 'site' | 'gemini_quota' | 'service' | 'region';
 
 const MESSAGES: Record<ErrorCode, string> = {
   not_found: 'Not found.',
@@ -47,15 +48,16 @@ const MESSAGES: Record<ErrorCode, string> = {
   unavailable: 'The assistant is temporarily unavailable. This message was not counted. Please try again later, or use the calculators on this site.',
   not_configured: 'The assistant is not set up yet.',
   blocked: 'Sorry, I can\'t help with that. I can help you calculate construction materials.',
+  region: 'The MaterialCalc assistant is not available in your country. All calculators on this site work as usual.',
 };
 
 const SCOPE: Partial<Record<ErrorCode, Scope>> = {
-  rate_minute: 'visitor_minute', rate_day: 'visitor_day', site_limit: 'site', quota: 'gemini_quota', unavailable: 'service', not_configured: 'service',
+  rate_minute: 'visitor_minute', rate_day: 'visitor_day', site_limit: 'site', quota: 'gemini_quota', unavailable: 'service', not_configured: 'service', region: 'region',
 };
 
 const STATUS: Record<ErrorCode, number> = {
   not_found: 404, method: 405, origin: 403, bad_request: 400, too_long: 413, consent: 400, rate_minute: 429, rate_day: 429,
-  site_limit: 429, quota: 503, unavailable: 503, not_configured: 503, blocked: 200,
+  site_limit: 429, quota: 503, unavailable: 503, not_configured: 503, blocked: 200, region: 403,
 };
 
 function json(body: unknown, status = 200): Response {
@@ -132,6 +134,12 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
   if (!cfg.enabled) return error('not_found');
   if (req.method !== 'POST' && req.method !== 'GET') return error('method');
   if (!sameOrigin(req)) return error('origin');
+  const env = deps.env ?? process.env;
+  // GET /api/chat/?region=1 : is the assistant offered here? Header check only: no Redis, no Gemini.
+  if (req.method === 'GET' && new URL(req.url).searchParams.get('region') === '1') {
+    return json({ offered: offeredHere(req.headers, env) });
+  }
+  if (!offeredHere(req.headers, env)) { logRefusal('region'); return error('region'); }
   if (missingSettings(cfg).length > 0) return error('not_configured');
   if (req.method === 'GET') return status(req, cfg, deps);
   if (!(req.headers.get('content-type') ?? '').includes('application/json')) return error('bad_request');

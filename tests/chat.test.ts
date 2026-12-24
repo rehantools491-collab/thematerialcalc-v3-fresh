@@ -8,6 +8,7 @@ import { handleChat } from '../src/lib/chat/handler.ts';
 import { readConfig, missingSettings } from '../src/lib/chat/config.ts';
 import { pacificDay, hashVisitor, visitorIp, resetsAt } from '../src/lib/chat/limits.ts';
 import { systemInstruction } from '../src/lib/chat/prompt.ts';
+import { offeredHere, NOT_OFFERED_IN } from '../src/lib/chat/region.ts';
 import { notGivenByVisitor as realNotGiven, numbersIn, unitSystemsIn, unitsAfter, unverifiedNumbers, negativesNotCorrected } from '../src/lib/chat/provenance.ts';
 import { slabFromInput, concreteFromInput, footingFromInput, costFromInput, bagsFromInput, lengthToFeet, depthToInches } from '../src/lib/concreteInputs.ts';
 import { formatNumber, formatCurrency, M3_PER_FT3 } from '../src/lib/calculations.ts';
@@ -860,5 +861,57 @@ describe('Retry once on Google 500/502/503/504', () => {
     const p = systemInstruction('/');
     assert.match(p, /Never call them "the visitor"/);
     assert.match(p, /Never say "also"/);
+  });
+});
+
+
+// ── Not offered in the EEA, Switzerland or the UK (Gemini free-tier terms) ──
+
+describe('Region: no chatbot in the EEA, Switzerland or the UK', () => {
+  const withCountry = (cc: string | null, init: { method?: string; url?: string } = {}) => {
+    const headers: Record<string, string> = { 'sec-fetch-site': 'same-origin', origin: 'https://preview.test', 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7' };
+    if (cc) headers['x-vercel-ip-country'] = cc;
+    const method = init.method ?? 'POST';
+    return new Request(init.url ?? 'https://preview.test/api/chat/', { method, headers, body: method === 'POST' ? JSON.stringify({ messages: [{ role: 'user', text: 'hi' }], page: '/', ack: true }) : undefined });
+  };
+  test('the list: 27 EU states, EEA, Switzerland and the UK are covered; others are not', () => {
+    for (const cc of ['DE', 'FR', 'IE', 'PL', 'IS', 'LI', 'NO', 'CH', 'GB', 'GI', 'RE', 'AX']) assert.ok(NOT_OFFERED_IN.has(cc), cc);
+    for (const cc of ['US', 'CA', 'PK', 'AE', 'AU', 'IN', 'TR']) assert.ok(!NOT_OFFERED_IN.has(cc), cc);
+  });
+  test('a chat message from Germany or the UK is refused before Redis or Gemini are touched', async () => {
+    for (const cc of ['DE', 'GB', 'ch']) {
+      const w = fakeWorld({ gemini: [text('never')] });
+      const res = await handleChat(withCountry(cc), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) });
+      const body = await res.json();
+      assert.deepEqual([res.status, body.error, body.scope], [403, 'region', 'region']);
+      assert.match(body.message, /not available in your country\. All calculators on this site work as usual/);
+      assert.equal(w.commands.length, 0);
+      assert.equal(w.geminiBodies.length, 0);
+    }
+  });
+  test('the allowance check from France is refused too', async () => {
+    const res = await handleChat(withCountry('FR', { method: 'GET' }), { env: ENV, fetchImpl: fakeWorld().fetchImpl, now: at(0) });
+    assert.equal(res.status, 403);
+  });
+  test('?region=1 answers from the header only: US/PK offered, GB/NO not', async () => {
+    for (const [cc, offered] of [['US', true], ['PK', true], ['GB', false], ['NO', false]] as const) {
+      const w = fakeWorld();
+      const res = await handleChat(withCountry(cc, { method: 'GET', url: 'https://preview.test/api/chat/?region=1' }), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) });
+      assert.deepEqual(await res.json(), { offered });
+      assert.equal(w.commands.length, 0); // no Redis
+    }
+  });
+  test('the US is served as before', async () => {
+    const w = fakeWorld({ gemini: [text('Hello')] });
+    const body = await (await handleChat(withCountry('US'), { env: ENV, fetchImpl: w.fetchImpl, now: at(0) })).json();
+    assert.equal(body.reply, 'Hello');
+  });
+  test('on Vercel a missing country header fails closed; locally it is allowed', () => {
+    assert.equal(offeredHere(new Headers(), { VERCEL: '1' }), false);
+    assert.equal(offeredHere(new Headers(), {}), true);
+  });
+  test('still off entirely when the chatbot is disabled (404 before any region answer)', async () => {
+    const res = await handleChat(withCountry('US', { method: 'GET', url: 'https://preview.test/api/chat/?region=1' }), { env: { ...ENV, CHAT_ENABLED: 'false' } });
+    assert.equal(res.status, 404);
   });
 });

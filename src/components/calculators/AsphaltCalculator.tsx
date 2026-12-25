@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { calcAsphalt, ASPHALT_DENSITY, M_PER_FT, CM_PER_IN, M2_PER_FT2, KGM3_PER_LBFT3, TONNE_PER_TON } from '@/lib/materialCalcs';
 import { useUnitFields, rangeError, percentError, priceError } from '@/components/materials/useUnitFields';
+import { LENGTH_FT, AREA_FT2, ASPHALT_THICKNESS_IN, ASPHALT_DENSITY_LBFT3 } from '@/lib/materialLimits';
 import { UnitToggle, Choice, Field, Headline, Stats, Note, Breakdown, ResultActions, NextSteps, Features, fmt, money } from '@/components/materials/ui';
 
 const DEFS = {
@@ -28,15 +29,15 @@ export default function AsphaltCalculator() {
   const price = f.values.price.trim() === '' ? null : Number(f.values.price);
 
   const errors: Record<string, string | null> = {
-    length: mode === 'rectangle' ? rangeError(L, 0.1, 5000, { factor: M_PER_FT, metric: M, unit: M ? 'm' : 'ft' }) : null,
-    width: mode === 'rectangle' ? rangeError(W, 0.1, 5000, { factor: M_PER_FT, metric: M, unit: M ? 'm' : 'ft' }) : null,
-    area: mode === 'area' ? rangeError(A, 1, 5_000_000, { factor: M2_PER_FT2, metric: M, unit: M ? 'm²' : 'ft²', decimals: 1 }) : null,
+    length: mode === 'rectangle' ? rangeError(L, LENGTH_FT.min, LENGTH_FT.max, { factor: M_PER_FT, metric: M, unit: M ? 'm' : 'ft' }) : null,
+    width: mode === 'rectangle' ? rangeError(W, LENGTH_FT.min, LENGTH_FT.max, { factor: M_PER_FT, metric: M, unit: M ? 'm' : 'ft' }) : null,
+    area: mode === 'area' ? rangeError(A, AREA_FT2.min, AREA_FT2.max, { factor: M2_PER_FT2, metric: M, unit: M ? 'm²' : 'ft²', decimals: 1 }) : null,
     thickness: (() => {
-      const e = rangeError(t, 0.5, 12, { factor: CM_PER_IN, metric: M, unit: M ? 'cm' : 'in', decimals: 1 });
+      const e = rangeError(t, ASPHALT_THICKNESS_IN.min, ASPHALT_THICKNESS_IN.max, { factor: CM_PER_IN, metric: M, unit: M ? 'cm' : 'in', decimals: 1 });
       return e && e.startsWith('Enter 0.5') && !M ? 'Most paving is under 12 in. Enter 0.5 to 12 in.' : e;
     })(),
     density: (() => {
-      const e = rangeError(rho, 90, 170, { factor: KGM3_PER_LBFT3, metric: M, unit: M ? 'kg/m³' : 'lb/ft³', decimals: 0 });
+      const e = rangeError(rho, ASPHALT_DENSITY_LBFT3.min, ASPHALT_DENSITY_LBFT3.max, { factor: KGM3_PER_LBFT3, metric: M, unit: M ? 'kg/m³' : 'lb/ft³', decimals: 0 });
       return e && e.startsWith('Enter') ? `${e}. Ask your plant for its mix density.` : e;
     })(),
     waste: percentError(w),

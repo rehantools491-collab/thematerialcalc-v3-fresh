@@ -10,6 +10,7 @@
     "test": "node --test --experimental-strip-types tests/*.test.ts"
   },
   "dependencies": {
+    "botid": "^1.5.17",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

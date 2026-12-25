@@ -9,7 +9,7 @@ import { CALCULATOR_TOOLS, COMMON_PROJECTS, SITE, OG_IMAGE } from '@/lib/constan
 
 export const metadata: Metadata = {
   title: 'Concrete Calculator — Free Concrete Volume Calculator',
-  description: 'Use MaterialCalc\'s free concrete calculator to find how much concrete you need in cubic yards, cubic feet, and cubic meters. Instant results for any project.',
+  description: 'Free concrete and cement calculator. Find how much concrete you need in cubic yards, cubic feet and cubic meters for any project. Instant results, no signup.',
   alternates: { canonical: '/' },
   openGraph: { images: [OG_IMAGE],
     title: 'Concrete Calculator — How Much Concrete Do I Need?',
@@ -33,6 +33,7 @@ const FAQ_ITEMS = [
   { question: 'How much does a cubic yard of concrete cover?', answer: 'One cubic yard of concrete covers 81 square feet at 4 inches thick, 65 square feet at 5 inches thick, or 54 square feet at 6 inches thick.' },
   { question: 'How thick should concrete be?', answer: 'Standard thickness is 4 inches for patios and sidewalks, 5-6 inches for driveways, and 6 inches for garage floors. Heavier loads require thicker slabs. Always check local building codes.' },
   { question: 'Should I order extra concrete?', answer: 'Yes. Industry standard is to order 10% more concrete than calculated. Uneven subgrade, form leaks, and spillage can consume more material than expected. Running short mid-pour is far more costly than having a small surplus.' },
+  { question: 'Is a cement calculator the same as a concrete calculator?', answer: 'Yes, in practice. Cement is one ingredient of concrete, mixed with sand, gravel and water. When people search for a cement calculator they usually want to know how much concrete to order or how many bags of premixed concrete to buy, which is what this calculator works out.' },
   { question: 'What is the difference between cubic feet and cubic yards?', answer: 'There are 27 cubic feet in one cubic yard. Cubic yards are the standard unit for ordering ready-mix concrete. To convert cubic feet to cubic yards, divide by 27.' },
 ];
 
@@ -55,6 +56,9 @@ export default function HomePage() {
             Calculate how much concrete you need in cubic yards, cubic feet, and cubic meters — free and instant.
           </p>
           <ConcreteCalculator />
+          <p className="text-sm text-gray-500 mt-4">
+            Pouring a patio, driveway or garage floor? Use the <Link href="/concrete-slab-calculator/" className="text-orange hover:underline">concrete slab calculator</Link> for slab presets and bag counts.
+          </p>
         </div>
       </section>
 

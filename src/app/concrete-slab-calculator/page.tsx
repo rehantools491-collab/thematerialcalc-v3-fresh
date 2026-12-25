@@ -8,7 +8,7 @@ import { CALCULATOR_TOOLS, OG_IMAGE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Concrete Slab Calculator — How Much Concrete for a Slab?',
-  description: 'Use MaterialCalc\'s free concrete slab calculator to find how much concrete you need for a patio, driveway, or garage slab. Instant results in cubic yards.',
+  description: 'Free concrete slab calculator for patios, driveways, garage and basement floors. Find how much concrete your slab needs in cubic yards, plus bag counts.',
   alternates: { canonical: '/concrete-slab-calculator/' },
   openGraph: { images: [OG_IMAGE],
     title: 'Concrete Slab Calculator — Calculate Slab Volume Instantly',
@@ -21,6 +21,7 @@ const FAQ_ITEMS = [
   { question: 'How much concrete do I need for a slab?', answer: 'Multiply the length by width by thickness (converted to feet) to get cubic feet, then divide by 27 for cubic yards. A 10×10 ft patio at 4 inches thick needs about 1.24 cubic yards.' },
   { question: 'How thick should a concrete slab be?', answer: 'Standard thickness is 4 inches for patios and sidewalks, 5-6 inches for driveways, and 6 inches for garage floors. Heavier loads and vehicle traffic require thicker slabs.' },
   { question: 'How many cubic yards of concrete for a 10×10 slab?', answer: 'At 4 inches thick, a 10×10 slab requires approximately 1.24 cubic yards. With 10% waste added, you should order about 1.36 cubic yards.' },
+  { question: 'How many cubic yards of concrete for a 10×12 slab?', answer: 'At 4 inches thick, a 10×12 slab requires approximately 1.48 cubic yards (40 cubic feet). With 10% waste added, order about 1.63 cubic yards.' },
   { question: 'How many cubic yards of concrete for a 20×20 slab?', answer: 'At 5 inches thick (standard for driveways), a 20×20 slab requires approximately 6.17 cubic yards. With 10% waste, order about 6.79 cubic yards.' },
   { question: 'How do you calculate concrete for a patio?', answer: 'Measure the patio length and width in feet, and determine thickness in inches (4 inches is standard for patios). Multiply length × width × (thickness ÷ 12) ÷ 27 to get cubic yards.' },
   { question: 'Should I use 4 inch or 6 inch concrete?', answer: 'Use 4 inches for patios, sidewalks, and light foot traffic. Use 6 inches for driveways, garage floors, and any slab that will support vehicles or heavy loads.' },
@@ -73,6 +74,7 @@ export default function ConcreteSlabPage() {
                   ['Sidewalk', '4 inches', 'Residential standard'],
                   ['Driveway', '5–6 inches', 'Must support vehicles'],
                   ['Garage floor', '6 inches', 'Heavy loads, vehicles'],
+                  ['Basement or shop floor', '4 inches', 'Indoor floor, no vehicles'],
                   ['Shed foundation', '4–6 inches', 'Depends on shed size'],
                 ].map(([p, t, n], i) => (
                   <tr key={i} className={i % 2 === 0 ? 'bg-gray-50' : ''}><td className="px-4 py-3 font-medium text-navy">{p}</td><td className="px-4 py-3">{t}</td><td className="px-4 py-3 text-gray-400">{n}</td></tr>
@@ -84,6 +86,7 @@ export default function ConcreteSlabPage() {
           <h2 className="heading-2 mb-4">Concrete Slab Calculator — Examples</h2>
           {[
             { title: 'Concrete for a 10×10 Patio Slab', body: '10 ft × 10 ft × 4" thick = 33.33 cu ft ÷ 27', result: '1.24 cubic yards (1.36 with 10% waste)' },
+            { title: 'Concrete for a 10×12 Shed or Patio Slab', body: '10 ft × 12 ft × 4" thick = 40 cu ft ÷ 27', result: '1.48 cubic yards (1.63 with 10% waste)' },
             { title: 'Concrete for a 20×20 Driveway', body: '20 ft × 20 ft × 5" thick = 166.67 cu ft ÷ 27', result: '6.17 cubic yards (6.79 with 10% waste)' },
             { title: 'Concrete for a 24×24 Garage Slab', body: '24 ft × 24 ft × 6" thick = 288 cu ft ÷ 27', result: '10.67 cubic yards (11.73 with 10% waste)' },
           ].map((ex) => (

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { runTool as realRunTool, TOOL_DECLARATIONS } from '../src/lib/chat/tools.ts';
 import { handleChat } from '../src/lib/chat/handler.ts';
 import { readConfig, missingSettings } from '../src/lib/chat/config.ts';
-import { pacificDay, hashVisitor, visitorIp, resetsAt } from '../src/lib/chat/limits.ts';
+import { pacificDay, hashVisitor, visitorIp, resetsAt, keyPrefix } from '../src/lib/chat/limits.ts';
 import { systemInstruction } from '../src/lib/chat/prompt.ts';
 import { offeredHere, NOT_OFFERED_IN } from '../src/lib/chat/region.ts';
 import { notGivenByVisitor as realNotGiven, numbersIn, unitSystemsIn, unitsAfter, unverifiedNumbers, negativesNotCorrected } from '../src/lib/chat/provenance.ts';
@@ -951,5 +951,30 @@ describe('Bot protection (Vercel BotID)', () => {
     const res = await handleChat(new Request('https://preview.test/api/chat/', { method: 'GET', headers: { 'sec-fetch-site': 'same-origin' } }), { env: ENV, fetchImpl: fakeWorld().fetchImpl, now: at(0), isBot: async () => { called = true; return true; } });
     assert.equal(res.status, 200);
     assert.equal(called, false);
+  });
+});
+
+
+// ── Preview and Production share one Upstash database: keys carry the environment ──
+
+describe('Redis keys per environment', () => {
+  test('prefix: mc:chat:production / mc:chat:preview on Vercel, mc:chat elsewhere', () => {
+    assert.equal(keyPrefix({ VERCEL_ENV: 'production' }), 'mc:chat:production');
+    assert.equal(keyPrefix({ VERCEL_ENV: 'preview' }), 'mc:chat:preview');
+    assert.equal(keyPrefix({}), 'mc:chat');
+    assert.equal(keyPrefix({ VERCEL_ENV: 'x:y' }), 'mc:chat');
+  });
+  test('a Preview message never touches Production counters', async () => {
+    const w = fakeWorld({ gemini: [text('a'), text('b')] });
+    const msgs = [{ role: 'user', text: 'hi' }];
+    await handleChat(chatRequest(msgs), { env: { ...ENV, VERCEL_ENV: 'preview' }, fetchImpl: w.fetchImpl, now: at(0) });
+    await handleChat(chatRequest(msgs), { env: { ...ENV, VERCEL_ENV: 'production' }, fetchImpl: w.fetchImpl, now: at(1) });
+    const keys = [...w.store.keys()];
+    assert.ok(keys.some((k) => k.startsWith('mc:chat:preview:day:')));
+    assert.ok(keys.some((k) => k.startsWith('mc:chat:production:day:')));
+    assert.equal(w.store.get('mc:chat:preview:site:2026-12-23'), 1);
+    assert.equal(w.store.get('mc:chat:production:site:2026-12-23'), 1);
+    const status = await (await handleChat(new Request('https://preview.test/api/chat/', { method: 'GET', headers: { 'sec-fetch-site': 'same-origin', 'x-forwarded-for': '203.0.113.7' } }), { env: { ...ENV, VERCEL_ENV: 'production' }, fetchImpl: w.fetchImpl, now: at(2) })).json();
+    assert.equal(status.remaining, 9);
   });
 });

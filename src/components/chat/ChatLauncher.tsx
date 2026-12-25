@@ -70,7 +70,7 @@ export default function ChatLauncher() {
           onClick={() => { setEverOpened(true); setOpen(true); }}
           onMouseEnter={() => { void loadPanel(); }}
           onFocus={() => { void loadPanel(); }}
-          aria-label="Open the MaterialCalc assistant (testing preview)"
+          aria-label="Open the MaterialCalc assistant (beta)"
           className="fixed z-40 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 h-14 w-14 sm:w-auto justify-center sm:pl-4 sm:pr-5 rounded-full bg-navy text-white shadow-lg ring-2 ring-white/90 flex items-center gap-2 text-sm font-semibold hover:bg-[#152a49] focus:outline-none focus-visible:ring-4 focus-visible:ring-orange/40"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">

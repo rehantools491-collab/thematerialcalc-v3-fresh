@@ -3,7 +3,7 @@
 // Nothing is stored except anonymous usage counters in Redis.
 import { readConfig, missingSettings, type ChatConfig } from './config.ts';
 import { generate, textOf, callsOf, GeminiError, isRetryable, type GeminiContent } from './gemini.ts';
-import { checkVisitor, takeSiteCall, refundVisitor, refundSiteCall, peekUsage, resetsAt, hashVisitor, visitorIp, LimitStoreError, type RedisConfig } from './limits.ts';
+import { checkVisitor, takeSiteCall, refundVisitor, refundSiteCall, peekUsage, resetsAt, hashVisitor, visitorIp, keyPrefix, LimitStoreError, type RedisConfig } from './limits.ts';
 import { systemInstruction } from './prompt.ts';
 import { TOOL_DECLARATIONS, runTool, type ResultCard } from './tools.ts';
 import { unverifiedNumbers } from './provenance.ts';
@@ -121,7 +121,7 @@ function parseBody(raw: string, cfg: ChatConfig): ParsedBody | ErrorCode {
 /** GET: this visitor's allowance and whether the site cap is reached. Counts nothing. */
 async function status(req: Request, cfg: ChatConfig, deps: ChatDeps): Promise<Response> {
   const now = (deps.now ?? (() => new Date()))();
-  const redis: RedisConfig = { url: cfg.redisUrl, token: cfg.redisToken, fetchImpl: deps.fetchImpl };
+  const redis: RedisConfig = { url: cfg.redisUrl, token: cfg.redisToken, fetchImpl: deps.fetchImpl, prefix: keyPrefix(deps.env ?? process.env) };
   try {
     const u = await peekUsage(redis, hashVisitor(visitorIp(req.headers), cfg.ipHashSalt), { perDay: cfg.perDay, siteCap: cfg.siteDailyCap }, now);
     return json({ remaining: u.remaining, limit: u.limit, perMinute: cfg.perMinute, siteAvailable: u.siteAvailable, resetsAt: u.resetsAt });
@@ -159,7 +159,7 @@ export async function handleChat(req: Request, deps: ChatDeps = {}): Promise<Res
   if (typeof parsed === 'string') return error(parsed);
 
   const now = (deps.now ?? (() => new Date()))();
-  const redis: RedisConfig = { url: cfg.redisUrl, token: cfg.redisToken, fetchImpl: deps.fetchImpl };
+  const redis: RedisConfig = { url: cfg.redisUrl, token: cfg.redisToken, fetchImpl: deps.fetchImpl, prefix: keyPrefix(deps.env ?? process.env) };
   const visitor = hashVisitor(visitorIp(req.headers), cfg.ipHashSalt);
   const resets = resetsAt(now);
   const usage = (remaining: number) => ({ remaining, limit: cfg.perDay, resetsAt: resets });

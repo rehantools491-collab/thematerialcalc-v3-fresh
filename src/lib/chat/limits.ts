@@ -9,6 +9,7 @@ export interface RedisConfig {
   token: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  prefix?: string; // key prefix; includes the environment on Vercel so Preview and Production never share counters
 }
 
 export class LimitStoreError extends Error {}
@@ -62,11 +63,16 @@ export function resetsAt(now: Date): string {
   return new Date(Date.UTC(y, m - 1, d + 1, 8)).toISOString();
 }
 
-const keys = (visitor: string, now: Date) => ({
-  minute: `mc:chat:min:${visitor}:${Math.floor(now.getTime() / 60000)}`,
-  day: `mc:chat:day:${visitor}:${pacificDay(now)}`,
-  site: `mc:chat:site:${pacificDay(now)}`,
+/** "mc:chat:production" / "mc:chat:preview" on Vercel; "mc:chat" elsewhere (local, tests). */
+export const keyPrefix = (env: Record<string, string | undefined>) =>
+  env.VERCEL_ENV && /^[a-z]+$/.test(env.VERCEL_ENV) ? `mc:chat:${env.VERCEL_ENV}` : 'mc:chat';
+
+const keysFor = (p: string, visitor: string, now: Date) => ({
+  minute: `${p}:min:${visitor}:${Math.floor(now.getTime() / 60000)}`,
+  day: `${p}:day:${visitor}:${pacificDay(now)}`,
+  site: `${p}:site:${pacificDay(now)}`,
 });
+const keys = (cfg: RedisConfig, visitor: string, now: Date) => keysFor(cfg.prefix ?? 'mc:chat', visitor, now);
 
 export interface Usage {
   used: number;       // messages this visitor sent today that were counted
@@ -78,7 +84,7 @@ export interface Usage {
 
 /** Reads this visitor's allowance and whether the site cap is reached. Counts nothing. */
 export async function peekUsage(cfg: RedisConfig, visitor: string, limits: { perDay: number; siteCap: number }, now: Date): Promise<Usage> {
-  const k = keys(visitor, now);
+  const k = keys(cfg, visitor, now);
   const [dayRaw, siteRaw] = await pipeline(cfg, [['GET', k.day], ['GET', k.site]]);
   const used = Math.min(limits.perDay, Number(dayRaw ?? 0) || 0);
   return { used, remaining: Math.max(0, limits.perDay - used), limit: limits.perDay, siteAvailable: (Number(siteRaw ?? 0) || 0) < limits.siteCap, resetsAt: resetsAt(now) };
@@ -94,7 +100,7 @@ export type VisitorCheck =
  * When the site-wide cap is already used up, the visitor's message is not counted at all.
  */
 export async function checkVisitor(cfg: RedisConfig, visitor: string, limits: { perMinute: number; perDay: number; siteCap?: number }, now: Date): Promise<VisitorCheck> {
-  const k = keys(visitor, now);
+  const k = keys(cfg, visitor, now);
   const [minuteCount, , dayRaw, siteRaw] = await pipeline(cfg, [['INCR', k.minute], ['EXPIRE', k.minute, 120], ['GET', k.day], ['GET', k.site]]);
   const usedBefore = Number(dayRaw ?? 0) || 0;
   const left = Math.max(0, limits.perDay - usedBefore);
@@ -112,14 +118,14 @@ export async function checkVisitor(cfg: RedisConfig, visitor: string, limits: { 
 
 /** Gives back a visitor message that got no answer (site cap, Gemini or Redis failure). */
 export async function refundVisitor(cfg: RedisConfig, visitor: string, now: Date): Promise<void> {
-  const k = keys(visitor, now);
+  const k = keys(cfg, visitor, now);
   const [after] = await pipeline(cfg, [['DECR', k.day]]);
   if (Number(after) < 0) await pipeline(cfg, [['SET', k.day, 0, 'EX', 172800]]);
 }
 
 /** Counts one Gemini call against the site-wide daily cap. Returns false (and gives the count back) when the cap is reached. */
 export async function takeSiteCall(cfg: RedisConfig, cap: number, now: Date): Promise<boolean> {
-  const key = keys('', now).site;
+  const key = keys(cfg, '', now).site;
   const [count] = await pipeline(cfg, [['INCR', key], ['EXPIRE', key, 172800]]);
   if (Number(count) <= cap) return true;
   await pipeline(cfg, [['DECR', key]]); // keep the counter equal to the calls actually made
@@ -128,5 +134,5 @@ export async function takeSiteCall(cfg: RedisConfig, cap: number, now: Date): Pr
 
 /** Gives back a site call that Google refused before doing any work (quota, auth, bad request). */
 export async function refundSiteCall(cfg: RedisConfig, now: Date): Promise<void> {
-  await pipeline(cfg, [['DECR', keys('', now).site]]);
+  await pipeline(cfg, [['DECR', keys(cfg, '', now).site]]);
 }

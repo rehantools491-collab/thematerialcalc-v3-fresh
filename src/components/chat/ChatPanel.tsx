@@ -162,7 +162,7 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
         <img src="/favicon.svg" alt="" width={28} height={28} className="h-7 w-7" />
         <div className="flex-1 min-w-0">
           <h2 id={headingId} className="text-[15px] font-semibold text-navy leading-tight">MaterialCalc Assistant</h2>
-          <p className="text-[11px] text-gray-400">Testing preview · answers use the site&apos;s calculators</p>
+          <p className="text-[11px] text-gray-400">Beta · answers use the site&apos;s calculators</p>
         </div>
         {ack && (
           <button type="button" onClick={clear} className="text-xs font-medium text-gray-500 hover:text-orange px-2 py-1 rounded">Clear</button>
@@ -173,11 +173,11 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
       </div>
 
       {!ack ? (
-        /* Testing notice: must be accepted before any message is sent */
+        /* Notice: must be accepted before any message is sent */
         <div className="flex-1 min-h-0 flex flex-col">
         <div className="flex-1 overflow-y-auto px-5 py-5 text-sm text-gray-600 space-y-3">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-orange">AI testing preview</p>
-          <p>This assistant is being tested and is only for <strong>authorized adult testers (18+)</strong>.</p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-orange">AI assistant · Beta</p>
+          <p>This assistant is for <strong>adults aged 18 or over</strong>.</p>
           <ul className="list-disc pl-5 space-y-1.5">
             <li>Messages are sent to Google&apos;s Gemini API (free tier). Google may use them to improve its products, and people at Google may read them.</li>
             <li>Do not enter personal, customer or confidential information. Use made-up project details.</li>
@@ -189,10 +189,10 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
         <div className="border-t border-gray-100 bg-white px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 text-sm">
           <label className="flex items-start gap-2 text-gray-700">
             <input type="checkbox" checked={ackChecked} onChange={(e) => setAckChecked(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#C2410C]" />
-            <span>I am an authorized tester aged 18 or over, and I understand this notice.</span>
+            <span>I am 18 or older, and I understand this notice.</span>
           </label>
           <button type="button" disabled={!ackChecked} onClick={() => setAck(true)} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
-            Start testing
+            Start chatting
           </button>
         </div>
         </div>

@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />
-        {/* Chatbot testing preview: only built in when NEXT_PUBLIC_CHAT_ENABLED=true (Vercel Preview only) */}
+        {/* Chatbot (beta): only built in when NEXT_PUBLIC_CHAT_ENABLED=true */}
         {process.env.NEXT_PUBLIC_CHAT_ENABLED === 'true' && <ChatLauncher />}
       </body>
     </html>

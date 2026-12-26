@@ -21,6 +21,32 @@ export default function Footer() {
             <p className="text-sm text-white/60 mt-2 leading-relaxed">
               Free construction calculators for every project. Accurate, instant, and built for real builders.
             </p>
+            <div className="flex items-center gap-2 mt-3 -ml-2">
+              <a
+                href="https://www.facebook.com/profile.php?id=61597916888026"
+                target="_blank"
+                rel="noopener noreferrer me"
+                aria-label="MaterialCalc on Facebook"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M24 12a12 12 0 1 0-13.88 11.85v-8.38H7.08V12h3.04V9.36c0-3 1.8-4.67 4.54-4.67 1.31 0 2.69.24 2.69.24v2.95h-1.52c-1.49 0-1.95.93-1.95 1.88V12h3.32l-.53 3.47h-2.79v8.38A12 12 0 0 0 24 12Z" />
+                </svg>
+              </a>
+              <a
+                href="https://www.instagram.com/thematerialcalcsite/"
+                target="_blank"
+                rel="noopener noreferrer me"
+                aria-label="MaterialCalc on Instagram"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
+                  <circle cx="12" cy="12" r="4.25" />
+                  <circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none" />
+                </svg>
+              </a>
+            </div>
           </div>
 
           {/* Calculators */}

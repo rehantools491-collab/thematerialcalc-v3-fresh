@@ -6,7 +6,10 @@ export const SITE = {
   description: 'Free construction calculators for homeowners, DIYers, and contractors.',
   // Official social profiles. Add a URL here only once that profile genuinely exists
   // (Brand Identity Specification v1.1, section 11). Empty = no social links are shown.
-  social: {} as Record<string, string>,
+  social: {
+    facebook: 'https://www.facebook.com/profile.php?id=61597916888026',
+    instagram: 'https://www.instagram.com/thematerialcalcsite/',
+  } as Record<string, string>,
 } as const;
 
 // Default social sharing image for Open Graph and X/Twitter (Brand Identity Specification v1.1, section 9).

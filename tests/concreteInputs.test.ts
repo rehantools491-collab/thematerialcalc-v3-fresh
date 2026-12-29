@@ -5,15 +5,16 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calcConcrete, calcSlab, calcFootingRect, calcCost, calcBags, formatNumber,
+  calcConcrete, calcSlab, calcFootingRect, calcCost, calcBags, calcCylindricalVolumeCuFt, formatNumber,
 } from '../src/lib/calculations.ts';
+import { BAG_PRESETS } from '../src/lib/constants.ts';
 import {
   lengthToFeet, depthToInches, readDimension, readCount, readMoney, readWaste,
   concreteFromInput, slabFromInput, footingFromInput, costFromInput, bagsFromInput,
   type Outcome, type InputError,
 } from '../src/lib/concreteInputs.ts';
 
-const PRICES = { 40: '4.50', 50: '5.00', 60: '5.50', 80: '6.50' }; // BagsCalculator.tsx defaults
+const PRICES = { 40: '4.50', 50: '5.00', 60: '5.50', 80: '6.50' }; // sample prices (the page now starts with empty prices)
 const NO_PRICES = { 40: '', 50: '', 60: '', 80: '' };
 
 function okResult<T>(o: Outcome<T>): T {
@@ -221,5 +222,86 @@ describe('Bags: bagsFromInput', () => {
   });
   test('invalid volume returns a "dimension" error (page shows nothing, as before)', () => {
     assert.equal(errorOf(bagsFromInput({ mode: 'volume', volume: '0', waste: 0.1, prices: NO_PRICES })).kind, 'dimension');
+  });
+});
+
+// Concrete Bag Calculator page update (Dec 2026): round holes, cubic-yard volume, round presets.
+// Yields and the bag formula are unchanged; these modes only build the volume differently.
+describe('Bags: round holes, cubic yards and presets', () => {
+  const bagsOf = (o: Outcome<ReturnType<typeof calcBags>>) => okResult(o).bags.map((b) => b.bagsNeeded);
+  test('yields are unchanged: 40/50/60/80 lb = 0.30/0.375/0.45/0.60 cu ft; 1 cu yd = 90/72/60/45 bags', () => {
+    const r = calcBags(27, 0, {});
+    assert.deepEqual(r.bags.map((b) => b.yieldCuFt), [0.30, 0.375, 0.45, 0.60]);
+    assert.deepEqual(r.bags.map((b) => b.bagsNeeded), [90, 72, 60, 45]);
+  });
+  test('round mode = cylinder volume x holes, then the same bag calculation', () => {
+    const r = okResult(bagsFromInput({ mode: 'round', diameter: '8', depth: '24', count: '10', waste: 0.10, prices: NO_PRICES }));
+    assert.deepEqual(r, calcBags(calcCylindricalVolumeCuFt(8, 24) * 10, 0.10, { 40: null, 50: null, 60: null, 80: null }));
+  });
+  test('fence post: one 8 in x 24 in hole = 0.70 cu ft -> 3/2/2/2 bags; ten holes 6.98 cu ft -> 12 x 80 lb, 16 x 60 lb', () => {
+    assert.equal(okResult(bagsFromInput({ mode: 'round', diameter: 8, depth: 24, waste: 0, prices: NO_PRICES })).cubicFeet, 0.7);
+    assert.deepEqual(bagsOf(bagsFromInput({ mode: 'round', diameter: 8, depth: 24, count: 1, waste: 0, prices: NO_PRICES })), [3, 2, 2, 2]);
+    const ten = okResult(bagsFromInput({ mode: 'round', diameter: 8, depth: 24, count: 10, waste: 0, prices: NO_PRICES }));
+    assert.equal(ten.cubicFeet, 6.98);
+    assert.deepEqual(ten.bags.map((b) => b.bagsNeeded), [24, 19, 16, 12]);
+  });
+  test('ten fence posts with 10% waste: 13 x 80 lb, 18 x 60 lb (page example)', () => {
+    assert.deepEqual(bagsOf(bagsFromInput({ mode: 'round', diameter: 8, depth: 24, count: 10, waste: 0.10, prices: NO_PRICES })), [26, 21, 18, 13]);
+  });
+  test('four 12 in x 36 in deck footings: 9.42 cu ft -> 16 x 80 lb, 21 x 60 lb; with 10%: 18 and 24', () => {
+    const r = okResult(bagsFromInput({ mode: 'round', diameter: 12, depth: 36, count: 4, waste: 0, prices: NO_PRICES }));
+    assert.equal(r.cubicFeet, 9.42);
+    assert.deepEqual(r.bags.map((b) => b.bagsNeeded), [32, 26, 21, 16]);
+    assert.deepEqual(bagsOf(bagsFromInput({ mode: 'round', diameter: 12, depth: 36, count: 4, waste: 0.10, prices: NO_PRICES })), [35, 28, 24, 18]);
+  });
+  test('page examples in dimensions mode: 10x10x4 = 56/75 (62/82 with 10%); 8x8x4 = 36/48 (40/53)', () => {
+    assert.deepEqual(bagsOf(bagsFromInput({ mode: 'dimensions', length: 10, width: 10, depth: 4, waste: 0, prices: NO_PRICES })).slice(2), [75, 56]);
+    assert.deepEqual(bagsOf(bagsFromInput({ mode: 'dimensions', length: 10, width: 10, depth: 4, waste: 0.10, prices: NO_PRICES })), [123, 98, 82, 62]);
+    assert.deepEqual(bagsOf(bagsFromInput({ mode: 'dimensions', length: 8, width: 8, depth: 4, waste: 0, prices: NO_PRICES })).slice(2), [48, 36]);
+    assert.deepEqual(bagsOf(bagsFromInput({ mode: 'dimensions', length: 8, width: 8, depth: 4, waste: 0.10, prices: NO_PRICES })).slice(2), [53, 40]);
+  });
+  test('round mode: empty count means 1 hole', () => {
+    assert.deepEqual(
+      okResult(bagsFromInput({ mode: 'round', diameter: 12, depth: 36, count: '', waste: 0, prices: NO_PRICES })),
+      okResult(bagsFromInput({ mode: 'round', diameter: 12, depth: 36, count: 1, waste: 0, prices: NO_PRICES })));
+  });
+  test('round mode: a bad number of holes gives a "count" message', () => {
+    assert.deepEqual(errorOf(bagsFromInput({ mode: 'round', diameter: 8, depth: 24, count: '2.5', waste: 0.1, prices: NO_PRICES })),
+      { field: 'count', kind: 'count', message: 'Number of holes must be a whole number of 1 or more.' });
+    assert.equal(errorOf(bagsFromInput({ mode: 'round', diameter: 8, depth: 24, count: '0', waste: 0.1, prices: NO_PRICES })).kind, 'count');
+  });
+  test('round mode: missing or zero diameter/depth gives a "dimension" error', () => {
+    assert.equal(errorOf(bagsFromInput({ mode: 'round', diameter: '', depth: 24, waste: 0.1, prices: NO_PRICES })).field, 'diameter');
+    assert.equal(errorOf(bagsFromInput({ mode: 'round', diameter: 8, depth: '0', waste: 0.1, prices: NO_PRICES })).field, 'depth');
+  });
+  test('volume in cubic yards = volume x 27 cu ft: 0.25/0.5/1/2 yd3 -> 12/23/45/90 x 80 lb, 15/30/60/120 x 60 lb', () => {
+    const rows = [0.25, 0.5, 1, 2].map((v) => bagsOf(bagsFromInput({ mode: 'volume', volume: v, volumeUnit: 'cuyd', waste: 0, prices: NO_PRICES })));
+    assert.deepEqual(rows.map((b) => b[3]), [12, 23, 45, 90]);
+    assert.deepEqual(rows.map((b) => b[2]), [15, 30, 60, 120]);
+    assert.deepEqual(
+      okResult(bagsFromInput({ mode: 'volume', volume: 1, volumeUnit: 'cuyd', waste: 0.1, prices: NO_PRICES })),
+      okResult(bagsFromInput({ mode: 'volume', volume: 27, waste: 0.1, prices: NO_PRICES })));
+  });
+  test('volume without a unit is still cubic feet (chatbot path unchanged)', () => {
+    assert.deepEqual(
+      okResult(bagsFromInput({ mode: 'volume', volume: 10, waste: 0.1, prices: NO_PRICES })),
+      okResult(bagsFromInput({ mode: 'volume', volume: 10, volumeUnit: 'cuft', waste: 0.1, prices: NO_PRICES })));
+  });
+  test('empty prices: no costs, and "best value" is only shown by the page when a cost exists', () => {
+    const r = okResult(bagsFromInput({ mode: 'round', diameter: 8, depth: 24, count: 1, waste: 0.1, prices: NO_PRICES }));
+    assert.ok(r.bags.every((b) => b.estimatedCost === null));
+  });
+  test('presets: fence post, deck footing and mailbox are round holes; patio and sidewalk are slabs', () => {
+    const byLabel = Object.fromEntries(BAG_PRESETS.map((p) => [p.label, p]));
+    assert.deepEqual(byLabel['Fence Post'], { label: 'Fence Post', shape: 'round', diameter: 8, depth: 24, count: 1 });
+    assert.deepEqual(byLabel['Deck Footing'], { label: 'Deck Footing', shape: 'round', diameter: 12, depth: 36, count: 1 });
+    assert.deepEqual(byLabel['Mailbox Post'], { label: 'Mailbox Post', shape: 'round', diameter: 8, depth: 18, count: 1 });
+    assert.deepEqual(byLabel['Small Patio'], { label: 'Small Patio', shape: 'rect', length: 8, width: 8, depth: 4 });
+    assert.deepEqual(byLabel['Sidewalk'], { label: 'Sidewalk', shape: 'rect', length: 10, width: 3, depth: 4 });
+  });
+  test('round preset vs old square preset: an 8 in round hole needs about 22% less than an 8 in square (0.70 vs 0.89 cu ft)', () => {
+    const round = calcCylindricalVolumeCuFt(8, 24);
+    const square = (8 / 12) * (8 / 12) * 2;
+    assert.ok(Math.abs(round / square - Math.PI / 4) < 1e-12);
   });
 });

@@ -5,7 +5,7 @@
 // always give the same result. Values can be strings (what a page form holds) or numbers.
 import {
   calcConcrete, calcSlab, calcFootingRect, calcFootingCylindrical, calcCost,
-  calcBags, calcBagsFromDimensions, M_PER_FT, CM_PER_IN,
+  calcBags, calcBagsFromDimensions, calcCylindricalVolumeCuFt, M_PER_FT, CM_PER_IN,
   type ConcreteResult, type SlabResult, type FootingResult, type CostResult, type BagsResult,
 } from './calculations.ts';
 
@@ -176,14 +176,19 @@ export function costFromInput(i: CostInput): Outcome<CostResult> {
 export type BagSize = 40 | 50 | 60 | 80;
 
 export interface BagsInput {
-  mode: 'dimensions' | 'volume';
+  mode: 'dimensions' | 'volume' | 'round';
   length?: RawValue; // ft
   width?: RawValue;  // ft
-  depth?: RawValue;  // in
-  volume?: RawValue; // cu ft
+  depth?: RawValue;  // in (slab thickness, or hole depth in round mode)
+  diameter?: RawValue; // in (round mode)
+  count?: RawValue;    // number of identical holes (round mode); empty = 1
+  volume?: RawValue; // cu ft, or cu yd when volumeUnit is 'cuyd'
+  volumeUnit?: 'cuft' | 'cuyd'; // default 'cuft'
   waste: number;
   prices: Record<BagSize, RawValue>; // $ per bag; empty = no price
 }
+
+const CU_FT_PER_CU_YD = 27;
 
 export function bagsFromInput(i: BagsInput): Outcome<BagsResult> {
   const prices: Record<number, number | null> = {};
@@ -199,6 +204,15 @@ export function bagsFromInput(i: BagsInput): Outcome<BagsResult> {
     const d = readDimension(i.depth, 'depth', 'Depth'); if (isErr(d)) return { ok: false, error: d };
     return { ok: true, result: calcBagsFromDimensions(l, w, d, waste, prices) };
   }
+  if (i.mode === 'round') {
+    // Round post holes and Sonotubes: the same cylinder volume the footing calculator uses,
+    // times the number of holes, then the unchanged bag calculation.
+    const dia = readDimension(i.diameter, 'diameter', 'Diameter'); if (isErr(dia)) return { ok: false, error: dia };
+    const d = readDimension(i.depth, 'depth', 'Depth'); if (isErr(d)) return { ok: false, error: d };
+    const n = readCount(i.count, 'count', 'Number of holes'); if (isErr(n)) return { ok: false, error: n };
+    return { ok: true, result: calcBags(calcCylindricalVolumeCuFt(dia, d) * n, waste, prices) };
+  }
   const v = readDimension(i.volume, 'volume', 'Volume'); if (isErr(v)) return { ok: false, error: v };
-  return { ok: true, result: calcBags(v, waste, prices) };
+  const cuFt = i.volumeUnit === 'cuyd' ? v * CU_FT_PER_CU_YD : v;
+  return { ok: true, result: calcBags(cuFt, waste, prices) };
 }

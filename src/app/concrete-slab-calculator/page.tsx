@@ -27,7 +27,7 @@ const FAQ_ITEMS = [
   { question: 'Should I use 4 inch or 6 inch concrete?', answer: 'Use 4 inches for patios, sidewalks, and light foot traffic. Use 6 inches for driveways, garage floors, and any slab that will support vehicles or heavy loads.' },
   { question: 'How much extra concrete should I order for a slab?', answer: 'Order 10% more than calculated. This accounts for uneven ground, form leaks, waste, and minor measurement differences. The waste factor toggle in our calculator adjusts for this automatically.' },
   { question: 'Is it cheaper to mix your own concrete or order delivery?', answer: 'For projects under 1 cubic yard, bagged concrete is usually cheaper. For projects over 1 cubic yard, ready-mix delivery is more cost-effective and saves significant time and labor.' },
-  { question: 'How many bags of concrete do I need for a slab?', answer: 'It depends on the slab size and bag weight. A 10×10 patio at 4 inches thick needs about 56 bags of 80 lb concrete or 74 bags of 60 lb. Use our Concrete Bags Calculator for exact numbers.' },
+  { question: 'How many bags of concrete do I need for a slab?', answer: 'It depends on the slab size and bag weight. A 10×10 patio at 4 inches thick needs about 56 bags of 80 lb concrete or 75 bags of 60 lb. Use our Concrete Bag Calculator for exact numbers.' },
 ];
 
 export default function ConcreteSlabPage() {
@@ -62,7 +62,7 @@ export default function ConcreteSlabPage() {
             <img src="/images/diagrams/diagram-concrete-slab.svg" alt="Concrete slab diagram showing length (L), width (W) and thickness (T); volume equals L × W × T." width={813} height={498} loading="lazy" decoding="async" className="w-full h-auto min-w-[560px]" />
           </figure>
           <p className="text-base text-gray-600 leading-relaxed mb-4">Multiply your slab&apos;s length and width in feet, then multiply by the thickness converted from inches to feet (divide inches by 12). Divide the total by 27 to convert cubic feet to cubic yards.</p>
-          <p className="text-base text-gray-600 leading-relaxed mb-4">Mixing bagged concrete yourself? The <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link> converts your slab volume into 40, 60 or 80 lb bags, and the <Link href="/concrete-cost-calculator/" className="text-orange hover:underline">concrete cost calculator</Link> estimates materials, delivery and labor for the pour.</p>
+          <p className="text-base text-gray-600 leading-relaxed mb-4">Mixing bagged concrete yourself? The <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bag calculator</Link> converts your slab volume into 40, 60 or 80 lb bags, and the <Link href="/concrete-cost-calculator/" className="text-orange hover:underline">concrete cost calculator</Link> estimates materials, delivery and labor for the pour.</p>
 
           <h3 className="heading-3 mb-2">Recommended Slab Thickness by Project</h3>
           <div className="border border-gray-100 rounded-lg overflow-x-auto mb-6">

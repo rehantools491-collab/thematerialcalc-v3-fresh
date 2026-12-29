@@ -92,12 +92,14 @@ export const FOOTING_PRESETS = [
   { label: 'Column Footing', shape: 'rectangular' as const, length: 2, width: 24, depth: 12 },
 ] as const;
 
+// Bags calculator presets. Post holes and Sonotube footings are round, so they use the
+// round-hole mode (diameter and depth in inches); slabs use length × width (ft) × depth (in).
 export const BAG_PRESETS = [
-  { label: 'Fence Post', length: 0.67, width: 0.67, depth: 24 },
-  { label: 'Small Patio', length: 8, width: 8, depth: 4 },
-  { label: 'Sidewalk', length: 10, width: 3, depth: 4 },
-  { label: 'Deck Footing', length: 1, width: 1, depth: 36 },
-  { label: 'Mailbox Post', length: 0.67, width: 0.67, depth: 18 },
+  { label: 'Fence Post', shape: 'round', diameter: 8, depth: 24, count: 1 },
+  { label: 'Small Patio', shape: 'rect', length: 8, width: 8, depth: 4 },
+  { label: 'Sidewalk', shape: 'rect', length: 10, width: 3, depth: 4 },
+  { label: 'Deck Footing', shape: 'round', diameter: 12, depth: 36, count: 1 },
+  { label: 'Mailbox Post', shape: 'round', diameter: 8, depth: 18, count: 1 },
 ] as const;
 
 export const PRICE_PRESETS = [

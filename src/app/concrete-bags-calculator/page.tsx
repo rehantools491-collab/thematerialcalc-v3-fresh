@@ -300,7 +300,7 @@ export default function ConcreteBagsPage() {
             Method: bag yields are approximate figures for standard concrete mix from{' '}
             <a href={QUIKRETE_DATA_SHEET} className="underline hover:text-orange" target="_blank" rel="noopener noreferrer">Quikrete&apos;s Concrete Mix data sheet</a>{' '}
             and{' '}
-            <a href={SAKRETE_PRODUCT_SHEET} className="underline hover:text-orange" target="_blank" rel="noopener noreferrer">Sakrete&apos;s Concrete Mix product sheet</a>.
+            <a href={SAKRETE_PRODUCT_SHEET} className="underline hover:text-orange" target="_blank" rel="noopener noreferrer">Sakrete&apos;s High Strength Concrete Mix product sheet</a>.
             Results round up to whole bags. Last reviewed: {LAST_REVIEWED}.
           </p>
         </div>

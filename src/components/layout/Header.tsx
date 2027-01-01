@@ -122,7 +122,7 @@ export default function Header() {
               key={link.href}
               href={link.href}
               className={`text-[15px] font-medium py-5 border-b-[3px] transition-colors ${
-                pathname === link.href || pathname === link.href.replace(/\/$/, '')
+                pathname === link.href || pathname === link.href.replace(/\/$/, '') || pathname.startsWith(link.href)
                   ? 'text-orange border-orange'
                   : 'text-navy border-transparent hover:text-orange hover:border-orange'
               }`}

@@ -47,6 +47,7 @@ export default function ConcreteCostPage() {
           <h3 className="heading-3 mb-2">Concrete Price per Cubic Yard</h3>
           <p className="text-base text-gray-600 leading-relaxed mb-4">The national average for ready-mix concrete is $125–$175 per cubic yard (material only). Low-cost markets like rural and Midwest areas average around $125, while high-cost coastal and metro areas can reach $175 or more. Select a preset in the calculator above or enter your exact local price for the most accurate estimate.</p>
           <p className="text-base text-gray-600 leading-relaxed mb-4">Not sure how many cubic yards you need yet? Work out the volume first with the <Link href="/concrete-slab-calculator/" className="text-orange hover:underline">concrete slab calculator</Link>. For small jobs, compare the price of bagged concrete with the <Link href="/concrete-bags-calculator/" className="text-orange hover:underline">concrete bags calculator</Link>.</p>
+          <p className="text-base text-gray-600 leading-relaxed mb-4">For installed prices by project, see our guide to <Link href="/guides/concrete-cost-per-square-foot/" className="text-orange hover:underline">concrete cost per square foot</Link> for slabs, driveways and patios.</p>
 
           <h2 className="heading-2 mb-4 mt-8">Cost Breakdown by Project Type</h2>
           <div className="border border-gray-100 rounded-lg overflow-x-auto mb-6">

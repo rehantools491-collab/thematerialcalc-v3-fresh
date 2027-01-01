@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="t d">
+  <title id="t">How much area one cubic yard of concrete covers</title>
+  <desc id="d">One cubic yard of concrete (27 cubic feet) covers about 81 square feet at 4 inches thick, about 65 square feet at 5 inches and 54 square feet at 6 inches.</desc>
+  <rect width="960" height="360" fill="#FFFFFF"/>
+  <g font-family="Inter, Arial, Helvetica, sans-serif">
+    <text x="40" y="44" font-size="22" font-weight="700" fill="#1B365D">1 cubic yard of concrete = 27 cubic feet</text>
+    <text x="40" y="72" font-size="15" fill="#64748B">The thicker the slab, the less area each yard covers</text>
+
+    <!-- 4 in: 81 sq ft (9 x 9 ft) -->
+    <g>
+      <rect x="40" y="110" width="216" height="216" rx="6" fill="#F5F6F8" stroke="#1B365D" stroke-width="2"/>
+      <rect x="40" y="306" width="216" height="20" fill="#E8862A" opacity="0.9"/>
+      <text x="148" y="200" text-anchor="middle" font-size="30" font-weight="700" fill="#1B365D">81 sq ft</text>
+      <text x="148" y="228" text-anchor="middle" font-size="15" fill="#64748B">about 9 × 9 ft</text>
+      <text x="148" y="321" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">4 in thick</text>
+    </g>
+
+    <!-- 5 in: ~65 sq ft (about 8 x 8 ft) -->
+    <g>
+      <rect x="330" y="132" width="194" height="194" rx="6" fill="#F5F6F8" stroke="#1B365D" stroke-width="2"/>
+      <rect x="330" y="301" width="194" height="25" fill="#E8862A" opacity="0.9"/>
+      <text x="427" y="212" text-anchor="middle" font-size="28" font-weight="700" fill="#1B365D">65 sq ft</text>
+      <text x="427" y="240" text-anchor="middle" font-size="15" fill="#64748B">about 8 × 8 ft</text>
+      <text x="427" y="319" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">5 in thick</text>
+    </g>
+
+    <!-- 6 in: 54 sq ft (about 7.3 x 7.3 ft) -->
+    <g>
+      <rect x="600" y="150" width="176" height="176" rx="6" fill="#F5F6F8" stroke="#1B365D" stroke-width="2"/>
+      <rect x="600" y="296" width="176" height="30" fill="#E8862A" opacity="0.9"/>
+      <text x="688" y="222" text-anchor="middle" font-size="26" font-weight="700" fill="#1B365D">54 sq ft</text>
+      <text x="688" y="250" text-anchor="middle" font-size="15" fill="#64748B">about 7.3 × 7.3 ft</text>
+      <text x="688" y="316" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">6 in thick</text>
+    </g>
+
+    <text x="820" y="200" font-size="14" fill="#64748B">Coverage =</text>
+    <text x="820" y="222" font-size="14" fill="#64748B">27 ÷ (inches ÷ 12)</text>
+  </g>
+</svg>

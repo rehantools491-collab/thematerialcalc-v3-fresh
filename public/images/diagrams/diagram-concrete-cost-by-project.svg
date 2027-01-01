@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="t d">
+  <title id="t">Installed concrete cost per square foot by project</title>
+  <desc id="d">Typical installed cost per square foot in 2026: walkway about $6, patio $6 to $9, sidewalk $6 to $9, driveway $6 to $12 and house foundation $12 to $18. Source: Angi, 2026 pricing.</desc>
+  <rect width="960" height="400" fill="#FFFFFF"/>
+  <g font-family="Inter, Arial, Helvetica, sans-serif">
+    <text x="40" y="42" font-size="22" font-weight="700" fill="#1B365D">Installed cost per square foot by project</text>
+    <text x="40" y="68" font-size="14" fill="#64748B">Typical 2026 ranges, materials and labor included</text>
+
+    <!-- axis: $0 at x=230, $20 at x=890 (33 px per $1) -->
+    <g stroke="#E2E8F0" stroke-width="1">
+      <line x1="230" y1="90" x2="230" y2="340"/>
+      <line x1="395" y1="90" x2="395" y2="340"/>
+      <line x1="560" y1="90" x2="560" y2="340"/>
+      <line x1="725" y1="90" x2="725" y2="340"/>
+      <line x1="890" y1="90" x2="890" y2="340"/>
+    </g>
+    <g font-size="13" fill="#64748B" text-anchor="middle">
+      <text x="230" y="360">$0</text>
+      <text x="395" y="360">$5</text>
+      <text x="560" y="360">$10</text>
+      <text x="725" y="360">$15</text>
+      <text x="890" y="360">$20</text>
+    </g>
+
+    <g font-size="16" fill="#1B365D" text-anchor="end">
+      <text x="215" y="125">Walkway (4 in)</text>
+      <text x="215" y="175">Patio (4–6 in)</text>
+      <text x="215" y="225">Sidewalk (4–6 in)</text>
+      <text x="215" y="275">Driveway (4–8 in)</text>
+      <text x="215" y="325">Foundation (8–10 in)</text>
+    </g>
+
+    <!-- bars: x = 230 + 33*$ -->
+    <rect x="422" y="108" width="12" height="24" rx="4" fill="#1B365D"/>
+    <rect x="428" y="158" width="99" height="24" rx="4" fill="#1B365D"/>
+    <rect x="428" y="208" width="99" height="24" rx="4" fill="#1B365D"/>
+    <rect x="428" y="258" width="198" height="24" rx="4" fill="#E8862A"/>
+    <rect x="626" y="308" width="198" height="24" rx="4" fill="#1B365D"/>
+
+    <g font-size="14" font-weight="600" fill="#1B365D">
+      <text x="444" y="125">about $6</text>
+      <text x="537" y="175">$6–$9</text>
+      <text x="537" y="225">$6–$9</text>
+      <text x="636" y="275">$6–$12</text>
+      <text x="834" y="325">$12–$18</text>
+    </g>
+
+    <text x="40" y="388" font-size="12" fill="#64748B">Source: Angi concrete slab cost guide (2026 pricing). Local prices vary.</text>
+  </g>
+</svg>

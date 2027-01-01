@@ -5,13 +5,14 @@ import FAQ from '@/components/ui/FAQ';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import SchemaMarkup from '@/components/seo/SchemaMarkup';
 import { SITE, OG_IMAGE } from '@/lib/constants';
+import { getGuide, guidePath, formatGuideDate, GUIDES_PATH } from '@/lib/guides';
 
-const PATH = '/concrete-cost-per-square-foot/';
-const TITLE = 'Concrete Cost Per Square Foot in 2027: Slab, Driveway and Patio';
-const DESCRIPTION =
-  'A basic concrete slab costs about $4 to $8 per square foot installed. See slab, driveway and patio prices, material vs labor costs and worked examples.';
-const PUBLISHED = '2027-01-01';
-const MODIFIED = '2027-01-01';
+const GUIDE = getGuide('concrete-cost-per-square-foot');
+const PATH = guidePath(GUIDE.slug);
+const TITLE = GUIDE.title;
+const DESCRIPTION = GUIDE.description;
+const PUBLISHED = GUIDE.datePublished;
+const MODIFIED = GUIDE.dateModified;
 const PRICES_CHECKED = 'January 1, 2027';
 
 // Sources (opened and checked for this article)
@@ -61,6 +62,8 @@ const articleSchema = {
     url: SITE.url,
     logo: { '@type': 'ImageObject', url: `${SITE.url}/images/logo.png` },
   },
+  articleSection: GUIDE.category,
+  isPartOf: { '@type': 'CollectionPage', name: `${SITE.name} Guides`, url: `${SITE.url}${GUIDES_PATH}` },
   inLanguage: 'en-US',
 };
 
@@ -146,13 +149,13 @@ export default function ConcreteCostPerSquareFootPage() {
   return (
     <>
       <SchemaMarkup schemas={[articleSchema]} />
-      <Breadcrumb items={[{ label: 'Concrete Cost Per Square Foot' }]} />
+      <Breadcrumb items={[{ label: 'Guides', href: GUIDES_PATH }, { label: 'Concrete Cost Per Square Foot' }]} />
 
       <article className="bg-white pb-12">
         <header className="max-w-content mx-auto px-6 pt-4">
           <h1 className="heading-1 mb-3">{TITLE}</h1>
           <p className="text-sm text-gray-400 mb-6">
-            By {SITE.name} · Updated <time dateTime={MODIFIED}>January 1, 2027</time> · Prices are the latest published 2026 figures
+            <Link href={GUIDES_PATH} className="text-orange hover:underline">{GUIDE.category}</Link> · By {SITE.name} · Updated <time dateTime={MODIFIED}>{formatGuideDate(MODIFIED)}</time> · Prices are the latest published 2026 figures
           </p>
 
           <div className="bg-orange-light border-l-4 border-orange rounded-r-lg p-5 mb-6">
@@ -480,6 +483,18 @@ export default function ConcreteCostPerSquareFootPage() {
             Your local price depends on region, access, season and contractor.
           </p>
         </section>
+
+        <nav aria-label="Related" className="max-w-content mx-auto px-6 mt-10 border-t border-gray-100 pt-6">
+          <h2 className="heading-2 mb-3">Related Calculators</h2>
+          <ul className="flex flex-wrap gap-2 mb-6">
+            {GUIDE.relatedCalculators.map((c) => (
+              <li key={c.href}>
+                <Link href={c.href} className="inline-block px-3 py-2 border border-gray-100 rounded-lg text-sm font-medium text-orange hover:border-orange transition-colors">{c.label}</Link>
+              </li>
+            ))}
+          </ul>
+          <Link href={GUIDES_PATH} className="text-sm font-semibold text-orange hover:underline">← All guides</Link>
+        </nav>
       </article>
     </>
   );

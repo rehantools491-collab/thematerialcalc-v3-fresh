@@ -22,6 +22,7 @@ export const OG_IMAGE = {
 
 export const NAV_LINKS = [
   { label: 'Home', href: '/' },
+  { label: 'Guides', href: '/guides/' },
   { label: 'About', href: '/about/' },
   { label: 'Contact', href: '/contact/' },
 ] as const;

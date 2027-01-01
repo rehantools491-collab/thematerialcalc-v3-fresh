@@ -72,6 +72,7 @@ export default function Footer() {
           {/* Company */}
           <div>
             <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Company</h4>
+            <Link href="/guides/" className="block text-sm text-white/60 mb-1.5 hover:text-white transition-colors">Guides</Link>
             <Link href="/about/" className="block text-sm text-white/60 mb-1.5 hover:text-white transition-colors">About</Link>
             <Link href="/contact/" className="block text-sm text-white/60 mb-1.5 hover:text-white transition-colors">Contact</Link>
           </div>

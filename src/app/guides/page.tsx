@@ -69,7 +69,7 @@ export default function GuidesPage() {
                         height={g.imageHeight}
                         loading="lazy"
                         decoding="async"
-                        className="w-full h-44 object-contain p-3"
+                        className={`w-full h-44 ${g.imageFit === 'cover' ? 'object-cover' : 'object-contain p-3'}`}
                       />
                     </Link>
                     <div className="flex flex-col flex-1 p-5">
